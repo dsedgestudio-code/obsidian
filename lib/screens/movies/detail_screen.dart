@@ -1,0 +1,620 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+import '../../constants/api_constants.dart';
+import '../../constants/app_colors.dart';
+import '../../constants/app_theme.dart';
+import '../../constants/layout.dart';
+import '../../models/media_item.dart';
+import '../../services/tmdb_service.dart';
+import '../../services/settings_service.dart';
+import '../../models/yt_video.dart';
+import '../../widgets/media_card.dart';
+import '../../widgets/skeleton.dart';
+import '../youtube/youtube_player_screen.dart';
+import 'player_screen.dart';
+
+/// The whole screen is ONE request.
+///
+/// /{movie|tv}/{id}?append_to_response=credits,similar returns the title, its
+/// cast, and its similar titles inline. There is no second call for the cast row
+/// and no third for Similar Titles.
+class DetailScreen extends StatefulWidget {
+  final MediaItem item;
+
+  const DetailScreen({super.key, required this.item});
+
+  @override
+  State<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends State<DetailScreen> {
+  late final Future<MediaDetail> _future;
+
+  /// Selection for series playback. Movies ignore both.
+  int _season = 1;
+  int _episode = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = TmdbService.instance
+        .detail(widget.item.id, widget.item.isTv ? 'tv' : 'movie');
+  }
+
+  /// Play always means the film. PlayerScreen shows the "no source configured"
+  /// state itself when there is nothing to play — it never silently becomes a
+  /// trailer, because a trailer is not the movie.
+  void _play(MediaItem item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          mediaId: item.id,
+          title: item.title,
+          isTv: item.isTv,
+          season: _season,
+          episode: _episode,
+        ),
+      ),
+    );
+  }
+
+  /// A TMDB trailer key IS a YouTube video id, so it plays through the same
+  /// native pipeline as the rest of the YouTube section — no WebView, and no
+  /// API key, since that section now resolves streams through Piped/Innertube.
+  void _playTrailer(MediaItem item, MediaDetail detail) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => YoutubePlayerScreen(
+          video: YtVideo(
+            videoId: detail.trailerKey!,
+            title: '${item.title} — Trailer',
+            thumbnailUrl: '',
+            channelName: '',
+            channelId: '',
+            viewCount: '',
+            uploadedDate: '',
+            durationSeconds: 0,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.black,
+      body: FutureBuilder<MediaDetail>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const DetailSkeleton();
+          }
+          if (snap.hasError) {
+            return _error('${snap.error}');
+          }
+          return _content(snap.data!);
+        },
+      ),
+    );
+  }
+
+  Widget _error(String message) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: AppText.body(size: 13, height: 1.5)),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text('Back',
+                    style: AppText.body(size: 13, color: AppColors.red)),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _content(MediaDetail d) {
+    final item = d.item;
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: _backdrop(item)),
+        SliverToBoxAdapter(child: _meta(d)),
+        if (d.cast.isNotEmpty) SliverToBoxAdapter(child: _castRow(d)),
+        if (d.similar.isNotEmpty) SliverToBoxAdapter(child: _similarRow(d)),
+        const SliverToBoxAdapter(child: SizedBox(height: 30)),
+      ],
+    );
+  }
+
+  Widget _backdrop(MediaItem item) {
+    final height = MediaQuery.sizeOf(context).height * 0.42;
+    final url = backdropUrl(item.backdropPath) ?? posterUrl(item.posterPath);
+    return SizedBox(
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (url != null)
+            CachedNetworkImage(
+              imageUrl: url,
+              fit: BoxFit.cover,
+              memCacheWidth: 900,
+              placeholder: (_, __) => const ColoredBox(color: AppColors.shimmerBase),
+              errorWidget: (_, __, ___) =>
+                  const ColoredBox(color: AppColors.shimmerBase),
+            )
+          else
+            const ColoredBox(color: AppColors.shimmerBase),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: AppColors.heroScrim,
+                stops: [0.3, 0.75, 1.0],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            left: 8,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back, color: AppColors.white),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _meta(MediaDetail d) {
+    final item = d.item;
+    final bits = <String>[
+      if (item.year != null) item.year!,
+      if (d.runtimeMinutes != null) '${d.runtimeMinutes} min',
+      if (item.rating > 0) '★ ${item.rating.toStringAsFixed(1)}',
+      item.isTv ? 'Series' : 'Film',
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.title,
+              style: AppText.heading(size: 26, weight: 600, letterSpacing: 0.8)),
+          const SizedBox(height: 8),
+          Text(bits.join('   ·   '), style: AppText.body(size: 11, weight: 600)),
+          if (d.genreNames.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                for (final g in d.genreNames)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface45,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Text(g,
+                        style: AppText.body(
+                            size: 9, weight: 600, color: AppColors.white)),
+                  ),
+              ],
+            ),
+          ],
+          // Series get a picker before the Play button, because Play needs to
+          // know which episode it means.
+          if (item.isTv && d.seasons.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _SeasonPicker(
+              seasons: d.seasons,
+              season: _season,
+              episode: _episode,
+              onChanged: (s, e) => setState(() {
+                _season = s;
+                _episode = e;
+              }),
+            ),
+          ],
+          const SizedBox(height: 16),
+          _PlayRow(
+            hasSource: SettingsService.instance.hasSource,
+            trailerKey: d.trailerKey,
+            onPlay: () => _play(item),
+            onTrailer: () => _playTrailer(item, d),
+          ),
+          const SizedBox(height: 18),
+          if (item.overview.isNotEmpty)
+            Text(item.overview, style: AppText.body(size: 12.5, height: 1.6)),
+        ],
+      ),
+    );
+  }
+
+  /// From credits.cast in the response we already have. No /credits call.
+  Widget _castRow(MediaDetail d) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+          child: Text('Cast', style: AppText.heading(size: 16, weight: 600)),
+        ),
+        SizedBox(
+          height: 128,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: d.cast.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) {
+              final c = d.cast[i];
+              return SizedBox(
+                width: 74,
+                child: Column(
+                  children: [
+                    ClipOval(
+                      child: SizedBox(
+                        width: 60,
+                        height: 60,
+                        child: c.profilePath == null
+                            ? const ColoredBox(color: AppColors.shimmerBase)
+                            : CachedNetworkImage(
+                                imageUrl: profileUrl(c.profilePath)!,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 140,
+                                placeholder: (_, __) => const ColoredBox(
+                                    color: AppColors.shimmerBase),
+                                errorWidget: (_, __, ___) => const ColoredBox(
+                                    color: AppColors.shimmerBase),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      c.name,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(
+                          size: 9, height: 1.3, color: AppColors.white),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// From similar.results in the same response. No /similar call.
+  Widget _similarRow(MediaDetail d) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+          child: Text('Similar Titles',
+              style: AppText.heading(size: 16, weight: 600)),
+        ),
+        SizedBox(
+          height: Layout.cardHeight(MediaQuery.sizeOf(context).width),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: d.similar.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => MediaCard(
+              item: d.similar[i],
+              onSelect: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => DetailScreen(item: d.similar[i]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PlayButton extends StatefulWidget {
+  final String label;
+  final bool filled;
+  final VoidCallback onPressed;
+  const _PlayButton({
+    required this.label,
+    required this.filled,
+    required this.onPressed,
+  });
+
+  @override
+  State<_PlayButton> createState() => _PlayButtonState();
+}
+
+class _PlayButtonState extends State<_PlayButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = widget.filled;
+    return FocusableActionDetector(
+      autofocus: filled,
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      onShowHoverHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent:
+            CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed()),
+      },
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: AnimatedScale(
+          scale: _focused ? 1.05 : 1.0,
+          duration: const Duration(milliseconds: 150),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+            decoration: BoxDecoration(
+              color: filled
+                  ? AppColors.white
+                  : AppColors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(
+                color: _focused
+                    ? AppColors.red
+                    : (filled ? AppColors.white : AppColors.textSecondary),
+                width: 2,
+              ),
+            ),
+            child: Text(widget.label,
+                style: AppText.body(
+                    size: 14,
+                    weight: 700,
+                    color: filled ? AppColors.black : AppColors.white)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Play, plus a Trailer button when both a stream source and a trailer exist.
+/// With no source configured, Play IS the trailer, so there is one button and no
+/// dead end.
+class _PlayRow extends StatelessWidget {
+  final bool hasSource;
+  final String? trailerKey;
+  final VoidCallback onPlay;
+  final VoidCallback onTrailer;
+
+  const _PlayRow({
+    required this.hasSource,
+    required this.trailerKey,
+    required this.onPlay,
+    required this.onTrailer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Play means the film. If no source is configured it says so plainly rather
+    // than silently substituting a trailer — a trailer is not the movie, and a
+    // button that pretends otherwise is worse than one that admits the gap.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _PlayButton(
+              label: hasSource ? '▶  Play' : '▶  Play  ·  no source',
+              filled: hasSource,
+              onPressed: onPlay,
+            ),
+            if (trailerKey != null) ...[
+              const SizedBox(width: 10),
+              _PlayButton(
+                  label: 'Trailer', filled: false, onPressed: onTrailer),
+            ],
+          ],
+        ),
+        if (!hasSource) ...[
+          const SizedBox(height: 8),
+          Text(
+            'No stream source set. Settings → Playback, or watch a full film '
+            'in Free Films / My Media.',
+            style: AppText.body(size: 10.5, height: 1.5),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Season and episode selector, shown for series only.
+///
+/// Everything here comes from the detail response already fetched — TMDB puts a
+/// `seasons` array on /tv/{id} — so the picker adds no network call. It exists
+/// because {season} and {episode} were substituting into every source URL as
+/// 1/1, which meant every series played its pilot forever.
+class _SeasonPicker extends StatelessWidget {
+  final List<TvSeason> seasons;
+  final int season;
+  final int episode;
+  final void Function(int season, int episode) onChanged;
+
+  const _SeasonPicker({
+    required this.seasons,
+    required this.season,
+    required this.episode,
+    required this.onChanged,
+  });
+
+  TvSeason get _current => seasons.firstWhere(
+        (s) => s.seasonNumber == season,
+        orElse: () => seasons.first,
+      );
+
+  /// Whether the active TV template can actually express this selection.
+  ///
+  /// Without {episode} in the template, picking one changes nothing: the URL
+  /// comes out identical and the source plays its own default, which reads as
+  /// "the picker is dead". It was silent before; now it says so.
+  bool get _templateUsesEpisode =>
+      SettingsService.instance.tvTemplate.contains('{episode}');
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!_templateUsesEpisode) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 18),
+            decoration: BoxDecoration(
+              color: AppColors.surface45.withValues(alpha: 0.22),
+              borderRadius: BorderRadius.circular(6),
+              border: const Border(
+                left: BorderSide(color: AppColors.red, width: 2),
+              ),
+            ),
+            child: Text(
+              'Your TV source template has no {season}/{episode}, so this '
+              'picker cannot change what plays.\n'
+              'Settings → Playback → TV source, e.g. '
+              '…/embed/tv/{id}/{season}/{episode}',
+              style: AppText.body(size: Layout.meta(w) * 0.95, height: 1.55),
+            ),
+          ),
+        ],
+        _label('SEASON', w),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: seasons.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _Pill(
+              label: '${seasons[i].seasonNumber}',
+              selected: seasons[i].seasonNumber == season,
+              // Changing season resets to episode 1 — episode 9 of a season
+              // with 6 episodes is a guaranteed dead link.
+              onTap: () => onChanged(seasons[i].seasonNumber, 1),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        _label('EPISODE  ·  ${_current.episodeCount} total', w),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _current.episodeCount,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _Pill(
+              label: '${i + 1}',
+              selected: i + 1 == episode,
+              onTap: () => onChanged(season, i + 1),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _label(String text, double w) => Row(
+        children: [
+          Container(width: 16, height: 2, color: AppColors.red),
+          const SizedBox(width: 10),
+          Text(
+            text,
+            style: AppText.body(
+              size: Layout.meta(w) * 0.92,
+              weight: 700,
+              letterSpacing: 2.2,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      );
+}
+
+class _Pill extends StatefulWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_Pill> createState() => _PillState();
+}
+
+class _PillState extends State<_Pill> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final selected = widget.selected;
+
+    return FocusableActionDetector(
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      onShowHoverHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent:
+            CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap()),
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          constraints: const BoxConstraints(minWidth: 46),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.red : Colors.transparent,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(
+              color: _focused
+                  ? AppColors.white
+                  : (selected
+                      ? AppColors.red
+                      : AppColors.white.withValues(alpha: 0.24)),
+              width: 2,
+            ),
+          ),
+          child: Text(
+            widget.label,
+            style: AppText.body(
+              size: Layout.body(w) * 0.9,
+              weight: 700,
+              color: selected ? AppColors.white : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

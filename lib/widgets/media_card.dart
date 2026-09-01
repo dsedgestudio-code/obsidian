@@ -1,0 +1,134 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+import '../constants/api_constants.dart';
+import '../constants/app_colors.dart';
+import '../constants/app_theme.dart';
+import '../constants/layout.dart';
+import '../models/media_item.dart';
+
+// Sizes now come from Layout so the app scales from a dev browser window to a
+// 1080p panel. The old 130x195 constants are the compact-breakpoint values.
+
+/// A poster card. Fixed 130x195 poster box with the title beneath, so nothing
+/// reflows when the image lands — a grid that jumps as posters load reads as
+/// broken no matter how good the animation is.
+class MediaCard extends StatefulWidget {
+  final MediaItem item;
+  final VoidCallback onSelect;
+
+  const MediaCard({super.key, required this.item, required this.onSelect});
+
+  @override
+  State<MediaCard> createState() => _MediaCardState();
+}
+
+class _MediaCardState extends State<MediaCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    return SizedBox(
+      width: Layout.cardWidth(w),
+      height: Layout.cardHeight(w),
+      child: FocusableActionDetector(
+        onShowFocusHighlight: (v) => setState(() => _focused = v),
+        onShowHoverHighlight: (v) => setState(() => _focused = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => widget.onSelect(),
+          ),
+        },
+        child: GestureDetector(
+          onTap: widget.onSelect,
+          child: AnimatedScale(
+            // Snappy on purpose. A remote moves fast and the animation must not
+            // lag behind the input.
+            scale: _focused ? 1.08 : 1.0,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _poster(),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Text(
+                    widget.item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body(
+                      size: 11,
+                      height: 1.25,
+                      color: _focused
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _poster() {
+    final w = MediaQuery.sizeOf(context).width;
+    return Container(
+      width: Layout.cardWidth(w),
+      height: Layout.posterHeight(w),
+      decoration: BoxDecoration(
+        color: AppColors.shimmerBase,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: _focused ? AppColors.white : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (widget.item.posterPath != null)
+            CachedNetworkImage(
+              imageUrl: posterUrl(widget.item.posterPath)!,
+              fit: BoxFit.cover,
+              // Cap the DECODE, not just the download. Without this every poster
+              // is decoded at full source resolution into RAM we do not have.
+              memCacheWidth: (Layout.cardWidth(w) * 2).round(),
+              fadeInDuration: const Duration(milliseconds: 200),
+              placeholder: (_, __) => const ColoredBox(color: AppColors.shimmerBase),
+              errorWidget: (_, __, ___) => const Icon(
+                Icons.movie_outlined,
+                color: AppColors.textSecondary,
+                size: 28,
+              ),
+            ),
+          if (widget.item.rating > 0)
+            Positioned(top: 4, right: 4, child: _ratingBadge()),
+        ],
+      ),
+    );
+  }
+
+  Widget _ratingBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.black.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        widget.item.rating.toStringAsFixed(1),
+        style: AppText.body(
+          size: 9,
+          weight: 600,
+          color: AppColors.white,
+        ),
+      ),
+    );
+  }
+}

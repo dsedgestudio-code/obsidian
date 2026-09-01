@@ -1,0 +1,7 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    # Diagnostic harness, run by hand with `dart run tool/forensic.dart`.
+    # It prints to stdout on purpose — that is the whole point of it.
+    - tool/**

@@ -1,0 +1,68 @@
+name: obsidian
+description: "Obsidian — a premium OTT media launcher for Android TV."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  cached_network_image: ^3.4.0
+  webview_flutter: ^4.10.0
+  shimmer: ^3.0.0
+  shared_preferences: ^2.5.5
+  video_player: ^2.11.1
+  file_picker: ^12.1.2
+  device_info_plus: ^13.2.0
+  path_provider: ^2.1.6
+
+# Deliberately NOT here:
+#   google_fonts  — downloads fonts at runtime. On this TV that means a network
+#                   round trip before first text paint, and a fallback face if the
+#                   network is slow or down. Both faces are bundled below instead.
+#   provider      — nothing in this app has cross-screen state. Tab index, chip
+#                   selection and search query are all local StatefulWidget state;
+#                   row data lives in TmdbService's cache. Add it when My List
+#                   needs to persist or sync.
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+  image: ^4.9.2
+
+flutter:
+  uses-material-design: true
+
+  fonts:
+    # Both are variable fonts (single file, full weight axis). Weight is applied
+    # with FontVariation in app_theme.dart rather than by shipping one file per cut.
+    - family: Playfair
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay.ttf
+    - family: OpenSans
+      fonts:
+        - asset: assets/fonts/OpenSans.ttf
+    # Roboto is bundled rather than fetched through google_fonts, for the same
+    # reason as the other two: a runtime font download means a network round
+    # trip before first paint and a fallback face when the TV's network is slow.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto.ttf
+
+# Launcher icons generated from assets/app_icon/obsidian_icon.png.
+# Regenerate after changing that file:
+#   dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/app_icon/obsidian_icon.png"
+  # The icon is already dark-on-dark by design, so the adaptive background is
+  # the artwork's own black rather than a contrasting plate.
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/app_icon/obsidian_icon.png"
+  remove_alpha_ios: true

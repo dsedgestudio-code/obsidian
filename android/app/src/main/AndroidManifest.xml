@@ -1,0 +1,70 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Required to attach the LoudnessEnhancer audio effect used by the
+         player's Boost control. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+
+    <!-- My Media reads video files the user picks. On API 33+ this becomes
+         READ_MEDIA_VIDEO; we target 28, where READ_EXTERNAL_STORAGE is correct. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+
+    <!-- The panel is not a certified Android TV device, so declare the TV
+         hardware features as optional. Marking leanback as required would make
+         this APK refuse to install on a plain AOSP build. -->
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false"/>
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false"/>
+
+    <!-- largeHeap is measured, not cargo-culted: the target reports 992MB total,
+         is flagged LOW-RAM by Android, and caps the per-app heap at 160MB with
+         224MB available under largeHeap. That cap - not free RAM - is what an
+         image-heavy Flutter app hits first. -->
+    <application
+        android:label="Obsidian"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/tv_banner"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <!-- Both categories. LEANBACK_LAUNCHER puts it on a real Android TV
+                 home screen; LAUNCHER covers the phone-style AOSP launcher this
+                 whitelabel panel actually ships. Declaring only one risks an
+                 installed app with no visible icon. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+
+    </queries>
+</manifest>
