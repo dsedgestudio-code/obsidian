@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -33,6 +35,12 @@ class PlayerScreen extends StatefulWidget {
 class _PlayerScreenState extends State<PlayerScreen> {
   WebViewController? _controller;
   bool _loading = true;
+
+  /// How many navigations away from the film have been refused this session,
+  /// and whether the banner saying so is currently up.
+  int _blocked = 0;
+  bool _blockedVisible = false;
+  Timer? _noticeTimer;
 
 
   // ============================================================
@@ -85,54 +93,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
     'propellerads.com',
   ];
 
-  /// Second layer: strip overlay and pop-up elements served inline, which the
-  /// navigation blocklist above never gets to see.
-  ///
-  /// The first version of this removed the player. Two reasons, both worth
-  /// keeping in mind before loosening these selectors again:
-  ///
-  /// 1. `iframe:not([src*="vidsrc"])` deleted the video itself. Embed hosts
-  ///    nest the actual player in an iframe pointing at a SEPARATE CDN domain,
-  ///    so the one iframe that mattered was the one that got removed. Iframes
-  ///    are no longer touched at all here — ad iframes load from blocked hosts
-  ///    and are already dead on arrival.
-  ///
-  /// 2. `[class*="ad"]` is a substring match, and "ad" appears inside header,
-  ///    loading, shadow, padding, download, loaded and thread. It removed
-  ///    ordinary page furniture, sometimes including the player's own wrapper.
-  ///    The matches below are anchored to real ad-naming conventions instead.
-  static const String _adStripJs = '''
-(function () {
-  var sel = [
-    '[class^="ad-"]','[class*=" ad-"]','[class\$="-ad"]','[class*="-ads-"]',
-    '[id^="ad-"]','[id\$="-ad"]','[id^="ads"]',
-    '.ad','.ads','.advert','.advertisement',
-    '[class*="popup"]','[id*="popup"]','[class*="popunder"]',
-    '[class*="overlay-ad"]','[id*="banner-ad"]'
-  ].join(',');
-  document.querySelectorAll(sel).forEach(function (e) { e.remove(); });
 
-  // Full-viewport transparent click-catchers are the pop-under trick: an
-  // invisible layer over the player that turns any tap into a redirect.
-  // Matched by BEHAVIOUR — covers the screen, very high z-index — rather than
-  // by name, and never applied to anything containing the video.
-  document.querySelectorAll('div,a,span').forEach(function (e) {
-    var s = window.getComputedStyle(e);
-    var z = parseInt(s.zIndex, 10);
-    if (!z || z < 9999) return;
-    var r = e.getBoundingClientRect();
-    var big = r.width >= window.innerWidth * 0.8 &&
-              r.height >= window.innerHeight * 0.8;
-    if (big && !e.querySelector('iframe,video')) e.remove();
-  });
-
-  // Neutralise the redirect itself, so anything that survives cannot navigate.
-  window.open = function () { return null; };
-  document.querySelectorAll('a[target="_blank"]').forEach(function (a) {
-    a.removeAttribute('target');
-  });
-})();
-''';
+  /// No JavaScript is injected into the page any more.
+  ///
+  /// There used to be a strip pass here that removed elements matching ad-like
+  /// selectors. It deleted the video. Embed hosts nest the real player in an
+  /// iframe on a SEPARATE CDN domain, so "remove suspicious iframes" removed
+  /// the one that mattered, and `[class*="ad"]` is a substring that also
+  /// matches header, loading, padding, shadow, download and thread. A second
+  /// version anchored the selectors more carefully, but the whole approach is
+  /// guesswork against a page we do not control: it can only ever be a race
+  /// between our selectors and their markup, and when it loses, it loses by
+  /// deleting the film.
+  ///
+  /// The navigation fence above does the real work and cannot make that
+  /// mistake. It never touches the document — it decides what is allowed to
+  /// LOAD. An ad that cannot navigate the page and cannot open a window is
+  /// inert whatever it is called and whatever class it uses.
+  void _noteBlocked() {
+    _blocked++;
+    if (!mounted) return;
+    setState(() => _blockedVisible = true);
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _blockedVisible = false);
+    });
+  }
 
   @override
   void initState() {
@@ -168,7 +154,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
             final url = request.url.toLowerCase();
 
             for (final host in _blockedHosts) {
-              if (url.contains(host)) return NavigationDecision.prevent;
+              if (url.contains(host)) {
+                _noteBlocked();
+                return NavigationDecision.prevent;
+              }
             }
 
             if (!request.isMainFrame) return NavigationDecision.navigate;
@@ -185,11 +174,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (sameHost || url == 'about:blank') {
               return NavigationDecision.navigate;
             }
+            // Refusing the navigation IS the "back to the film" behaviour:
+            // the player document is never torn down, so there is nothing to
+            // return to. The banner just makes it visible that a tap went to
+            // an ad rather than to the video.
+            _noteBlocked();
             return NavigationDecision.prevent;
           },
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
-            _strip();
           },
         ),
       );
@@ -198,19 +191,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() => _controller = c);
   }
 
-  /// Ads inject after the page settles, so stripping once at onPageFinished
-  /// misses whatever arrives a second later. Three passes covers the usual
-  /// window without leaving a timer running for the whole session.
-  void _strip() {
-    _controller?.runJavaScript(_adStripJs);
-    for (final ms in const [1200, 3000]) {
-      Future.delayed(Duration(milliseconds: ms), () {
-        if (mounted) _controller?.runJavaScript(_adStripJs);
-      });
-    }
-  }
-
-  /// Recovery. If the page ends up in a state the strip cannot fix, reloading
+  /// Recovery. If the page ends up somewhere unhelpful, reloading the film
   /// beats backing out and re-entering — which is the loop you were stuck in.
   void _reload() {
     final url = playbackUrl;
@@ -221,6 +202,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    _noticeTimer?.cancel();
     // Tear the WebView down on the way out. Leaving a video page warm behind the
     // UI is the fastest way to get killed by the low-memory killer on this TV.
     _controller?.loadRequest(Uri.parse('about:blank'));
@@ -240,6 +222,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
             _placeholderNotice(),
           if (_controller != null && _loading)
             const Center(child: CircularProgressIndicator(color: AppColors.red)),
+
+          // Shown when a tap went to an ad instead of the video. Nothing is
+          // reloaded and nothing is navigated back — the film was never left,
+          // because the redirect was refused before it happened. This exists
+          // so that reads as "blocked" rather than as "the button is dead".
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 28,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _blockedVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.82),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: AppColors.red.withValues(alpha: 0.55)),
+                    ),
+                    child: Text(
+                      _blocked == 1
+                          ? 'Ad blocked — still on the film'
+                          : 'Ads blocked: $_blocked — still on the film',
+                      style: AppText.body(
+                          size: 12.5, weight: 600, color: AppColors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           Positioned(
             top: 8,
             left: 8,
