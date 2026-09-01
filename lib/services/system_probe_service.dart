@@ -49,6 +49,21 @@ class SystemProbeService {
     'ro.boot.flash.locked',
     'ro.oem_unlock_supported',
     'sys.oem_unlock_allowed',
+    // Can this machine be REACHED by adb at all — the question everything
+    // else now depends on.
+    //
+    // A television almost never exposes a USB *device* port; the ones on the
+    // back are host ports, for sticks. So adb over USB is usually impossible
+    // here regardless of settings, and adb over the network is the only way
+    // in. A non-empty tcp port means it is already listening.
+    'service.adb.tcp.port',
+    'persist.adb.tcp.port',
+    'sys.usb.config',
+    'sys.usb.state',
+    // Preflight for any later /system change: if verity is enforcing, a
+    // modified system partition fails verification and the box will not boot.
+    'ro.boot.veritymode',
+    'ro.boot.verifiedboot',
     // TV specifics
     'ro.build.characteristics',
     'persist.sys.timezone',

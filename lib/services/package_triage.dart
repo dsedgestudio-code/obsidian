@@ -267,12 +267,14 @@ class PackageTriage {
           b.writeln('${_c(windows)}   $line');
         }
       }
-      b.writeln('adb shell pm disable-user --user 0 ${e.packageName}');
+      b.writeln('${_adb(windows)} shell pm disable-user --user 0 '
+          '${e.packageName}');
     }
 
     b.writeln();
     b.writeln('${_c(windows)} Reboot so the freed memory is actually reclaimed.');
-    b.writeln('${_c(windows)} adb reboot');
+    b.writeln('${_c(windows)} ${_adb(windows)} reboot');
+    _footer(b, windows);
     return b.toString();
   }
 
@@ -282,18 +284,27 @@ class PackageTriage {
         'Undoes the optimize script. Run this if anything stops working.');
     b.writeln();
     for (final e in selected) {
-      b.writeln('adb shell pm enable ${e.packageName}');
+      b.writeln('${_adb(windows)} shell pm enable ${e.packageName}');
     }
     b.writeln();
-    b.writeln('${_c(windows)} adb reboot');
+    b.writeln('${_c(windows)} ${_adb(windows)} reboot');
+    _footer(b, windows);
     return b.toString();
   }
 
   static String _c(bool windows) => windows ? 'REM' : '#';
 
+  /// The scripts call adb through a variable, never bare.
+  ///
+  /// adb ships with the Android SDK but is NOT on PATH on a normal Flutter
+  /// install — it sits in platform-tools. A script that just says `adb` fails
+  /// on its first line on the machine most likely to be running it.
+  static String _adb(bool windows) => windows ? '%ADB%' : r'$ADB';
+
   static void _header(StringBuffer b, bool windows, String what) {
     if (windows) {
       b.writeln('@echo off');
+      b.writeln('setlocal');
     } else {
       b.writeln('#!/bin/sh');
     }
@@ -302,8 +313,43 @@ class PackageTriage {
     b.writeln(_c(windows));
     b.writeln('${_c(windows)} Nothing here uninstalls anything. disable-user is'
         ' undone by pm enable.');
-    b.writeln('${_c(windows)} Connect the TV over adb first, then run this from'
-        ' the same machine.');
+    b.writeln(_c(windows));
+    b.writeln('${_c(windows)} A television normally exposes USB HOST ports '
+        'only - the sockets on the');
+    b.writeln('${_c(windows)} back are for sticks, not for talking to a PC - so '
+        'adb over a cable');
+    b.writeln('${_c(windows)} usually cannot work here. Connect over the '
+        'network instead:');
+    b.writeln('${_c(windows)}     ${_adb(windows)} connect <tv-ip>:5555');
+    b.writeln('${_c(windows)} The device scan reports whether the TV is already '
+        'listening on 5555.');
+    b.writeln();
+
+    if (windows) {
+      b.writeln(r'set "ADB=adb"');
+      b.writeln(r'where adb >nul 2>nul || set '
+          r'"ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"');
+    } else {
+      b.writeln('ADB=adb');
+      b.writeln('command -v adb >/dev/null 2>&1 || '
+          r'ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"');
+    }
+
+    b.writeln();
+    b.writeln('${_c(windows)} Confirm the TV is actually connected before '
+        'changing anything.');
+    b.writeln('${_adb(windows)} devices');
+    b.writeln();
+  }
+
+  /// A .bat run by double-click closes the window the instant it finishes,
+  /// taking every error message with it.
+  static void _footer(StringBuffer b, bool windows) {
+    if (!windows) return;
+    b.writeln();
+    b.writeln('echo.');
+    b.writeln('echo Done. Read the output above before closing.');
+    b.writeln('pause');
   }
 
   /// Keeps generated comments readable in a plain text editor.

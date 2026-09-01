@@ -121,9 +121,23 @@ void main() {
         'no restore line for ${e.packageName}');
   }
 
+  // A script that assumes adb is on PATH fails on its first line on a normal
+  // Flutter machine, where adb lives in platform-tools and is not on PATH.
+  assert(!sh.contains('\nadb '), 'sh calls adb bare');
+  assert(sh.contains('ADB=adb'), 'sh does not resolve adb');
+  assert(sh.contains('platform-tools'), 'sh has no adb fallback path');
+  assert(sh.contains(r'$ADB shell pm disable-user'), 'sh does not use ADB var');
+
   final bat = PackageTriage.optimizeScript(safe, windows: true);
   assert(bat.startsWith('@echo off'), 'bat missing header');
   assert(!bat.contains('\n# '), 'bat used shell comments');
+  assert(!bat.contains('\nadb '), 'bat calls adb bare');
+  assert(bat.contains('%ADB% shell pm disable-user'), 'bat does not use ADB var');
+  // Double-clicking a .bat closes the window the moment it ends, taking every
+  // error message with it.
+  assert(bat.trimRight().endsWith('pause'), 'bat does not pause before closing');
+  assert(PackageTriage.restoreScript(safe, windows: true).trimRight()
+      .endsWith('pause'), 'restore bat does not pause');
 
   print('ok: ${t.where((e) => e.tier == Tier.protected).length} protected, '
       '${safe.length} safe, '
