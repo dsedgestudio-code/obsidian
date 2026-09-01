@@ -1,0 +1,22 @@
+{
+  "_comment": "Obsidian USB payload. Copy the parent 'obsidian' folder to the ROOT of the stick, so the path on the stick is /obsidian/payload.json. Edit the values below before handing the stick over.",
+
+  "secret": "obsidian-tl1-2026",
+
+  "_payloadId": "Change this string every time you change any setting below. Obsidian records applied ids per-TV and will not re-apply the same id twice, so replugging is always safe - but a stale id means your edits are silently ignored.",
+  "payloadId": "2026-09-01-initial",
+
+  "settings": {
+    "tmdbApiKey": "a456ee9e4b266e7b118312fdc2549a3d",
+    "watchRegion": "IN",
+
+    "_youtubeApiKey": "Optional. Leave blank to use the built-in default.",
+    "youtubeApiKey": "",
+
+    "_sourceTemplate": "Movie playback URL. {id} is the TMDB id, {type} is movie or tv, {title} is the title. Leave blank and the Play button will say 'no source'.",
+    "sourceTemplate": "",
+
+    "_tvSourceTemplate": "Series playback URL. MUST contain {season} and {episode} or the season/episode picker cannot do anything.",
+    "tvSourceTemplate": ""
+  }
+}

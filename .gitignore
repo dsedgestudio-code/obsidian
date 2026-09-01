@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# The packaged stick: the APK is a build artifact, copied in at package time.
+# Keep the payload template and the README, never the binary.
+usb/*.apk

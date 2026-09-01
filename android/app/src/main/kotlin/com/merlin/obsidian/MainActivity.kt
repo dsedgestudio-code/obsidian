@@ -1,5 +1,11 @@
 package com.merlin.obsidian
 
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.media.audiofx.LoudnessEnhancer
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -8,6 +14,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channelName = "obsidian/audio"
+
+    private var usbChannel: MethodChannel? = null
+    private var mountReceiver: BroadcastReceiver? = null
 
     /**
      * Held as a field on purpose, NOT a local.
@@ -53,6 +62,51 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // The USB courier. Obsidian is meant to be HOME, so when a stick goes
+        // in we are already on screen and in the foreground — which is the only
+        // reason a dynamically registered receiver is enough here. A manifest
+        // receiver would also fire when we are not running, but on API 28 it
+        // could not then start an activity anyway (background activity limits),
+        // so it would buy nothing for the case that actually matters.
+        usbChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidian/usb")
+        usbChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasStoragePermission" -> result.success(hasStorage())
+                "requestStoragePermission" -> {
+                    if (!hasStorage()) {
+                        requestPermissions(
+                            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 4711)
+                    }
+                    result.success(hasStorage())
+                }
+                else -> result.notImplemented()
+            }
+        }
+        registerMountReceiver()
+    }
+
+    private fun hasStorage(): Boolean =
+        checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * MEDIA_MOUNTED carries a `file:` URI, so the filter needs the data scheme
+     * declared. Without it the filter silently never matches — the receiver
+     * registers fine and simply never fires, which is a miserable thing to
+     * debug on a TV in another house.
+     */
+    private fun registerMountReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
+            addDataScheme("file")
+        }
+        mountReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                usbChannel?.invokeMethod("mediaMounted", intent?.data?.path)
+            }
+        }
+        registerReceiver(mountReceiver, filter)
     }
 
     /**
@@ -97,6 +151,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         releaseEnhancer()
+        try {
+            mountReceiver?.let { unregisterReceiver(it) }
+        } catch (_: Throwable) {
+            // Already unregistered, or never registered. Not worth reporting.
+        }
+        mountReceiver = null
+        usbChannel = null
         super.onDestroy()
     }
 }
