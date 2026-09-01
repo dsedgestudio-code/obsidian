@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_theme.dart';
+import '../../services/launcher_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/tmdb_service.dart';
 import '../../services/yt_repository.dart';
@@ -23,6 +24,52 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _settings = SettingsService.instance;
+
+  bool? _homeEnabled;
+  bool _isDefaultHome = false;
+  String? _currentHome;
+  List<String> _otherHomes = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLauncher();
+  }
+
+  Future<void> _loadLauncher() async {
+    final l = LauncherService.instance;
+    final enabled = await l.isHomeEnabled();
+    final isDefault = await l.isDefaultHome();
+    final current = await l.currentHome();
+    final others = await l.otherHomeApps();
+    if (!mounted) return;
+    setState(() {
+      _homeEnabled = enabled;
+      _isDefaultHome = isDefault;
+      _currentHome = current;
+      _otherHomes = others;
+    });
+  }
+
+  Future<void> _toggleHome(bool enable) async {
+    final result = await LauncherService.instance.setHomeEnabled(enable);
+    if (!mounted) return;
+    await _loadLauncher();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      backgroundColor: const Color(0xFF1A1A1A),
+      duration: const Duration(seconds: 6),
+      content: Text(
+        result.error ??
+            (result.enabled
+                ? 'Obsidian can now be the home screen. Press HOME on the '
+                    'remote and pick it — choose "Always" to make it stick.'
+                : 'Obsidian is no longer a home screen. Press HOME to go back '
+                    'to the TV\'s own launcher.'),
+        style: AppText.body(size: 12, color: AppColors.white),
+      ),
+    ));
+  }
 
   Future<void> _edit({
     required String title,
@@ -368,6 +415,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: 'Clear cache',
                 subtitle: 'Drops cached responses and every poster image.',
                 onTap: _clearCache,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+        _section('System'),
+        _card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _row('Current home screen', _currentHome ?? 'unknown'),
+              const Divider(color: Colors.white12, height: 20),
+              _row('Other launchers installed', '${_otherHomes.length}'),
+              const Divider(color: Colors.white12, height: 24),
+              _ActionTile(
+                icon: _homeEnabled == true
+                    ? Icons.home_rounded
+                    : Icons.home_outlined,
+                label: _homeEnabled == true
+                    ? 'Stop being the home screen'
+                    : 'Become the home screen',
+                subtitle: _homeEnabled == null
+                    ? 'Checking…'
+                    : _homeEnabled == true
+                        ? (_isDefaultHome
+                            ? 'Obsidian is the home screen right now. Turning '
+                                'this off hands the TV back to its own '
+                                'launcher immediately.'
+                            : 'Obsidian is offered as a home screen but the TV '
+                                'is still using its own. Press HOME on the '
+                                'remote to pick.')
+                        : _otherHomes.isEmpty
+                            ? 'Unavailable: no other launcher is installed, so '
+                                'there would be no way back if Obsidian failed '
+                                'to start.'
+                            : 'Puts Obsidian on the HOME button. Reversible '
+                                'here at any time, and it hands itself back '
+                                'automatically if it ever fails to start twice '
+                                'in a row.',
+                // Null disables the tile, which is how the no-fallback case is
+                // refused visibly rather than failing after a press.
+                onTap: _homeEnabled == null ||
+                        (_homeEnabled == false && _otherHomes.isEmpty)
+                    ? null
+                    : () => _toggleHome(!(_homeEnabled ?? false)),
               ),
             ],
           ),

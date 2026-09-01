@@ -4,11 +4,25 @@ import 'package:flutter/services.dart';
 import 'constants/app_theme.dart';
 import 'services/my_list_service.dart';
 import 'services/settings_service.dart';
+import 'services/safe_mode.dart';
 import 'services/usb_courier.dart';
+import 'screens/safe_mode_screen.dart';
 import 'screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Before anything that could fail. If the last two starts died before ever
+  // drawing a frame, this hands back the HOME role and comes up in a plain
+  // recovery screen instead — see SafeMode for why that has to happen here
+  // rather than behind a button.
+  if (await SafeMode.instance.begin()) {
+    runApp(const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: SafeModeScreen(),
+    ));
+    return;
+  }
 
   // Flutter's image cache defaults to 100MB. The scan of the target on
   // 2026-09-01 reported a 160MB per-app heap cap (224MB with largeHeap) on a
@@ -27,6 +41,13 @@ Future<void> main() async {
   await MyListService.instance.load();
 
   runApp(const ObsidianApp());
+
+  // Health is declared only after a frame has actually reached the screen. A
+  // build that initialises cleanly and then throws inside its first build() is
+  // exactly the failure safe mode exists for, and it would look healthy if
+  // this were called at the end of main().
+  WidgetsBinding.instance
+      .addPostFrameCallback((_) => SafeMode.instance.markHealthy());
 
   // Deliberately after runApp and deliberately not awaited. The courier runs a
   // full device scan, which takes seconds; blocking the first frame on a stick

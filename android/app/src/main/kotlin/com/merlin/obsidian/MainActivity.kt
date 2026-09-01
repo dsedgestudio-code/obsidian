@@ -2,6 +2,7 @@ package com.merlin.obsidian
 
 import android.Manifest
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -84,6 +85,84 @@ class MainActivity : FlutterActivity() {
             }
         }
         registerMountReceiver()
+
+        // Launcher control. Everything here is about the HOME alias declared in
+        // the manifest, which is the one component that decides whether this is
+        // an app or an operating system.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidian/launcher")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isHomeEnabled" -> result.success(homeAliasEnabled())
+                    "setHomeEnabled" -> {
+                        setHomeAlias(call.argument<Boolean>("enabled") ?: false)
+                        result.success(homeAliasEnabled())
+                    }
+                    "currentHome" -> result.success(currentHome())
+                    "isDefaultHome" -> result.success(currentHome() == packageName)
+                    "otherHomeApps" -> result.success(otherHomeApps())
+                    "openHomeSettings" -> result.success(openHomeSettings())
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun homeAlias() = ComponentName(this, "$packageName.HomeActivity")
+
+    private fun homeAliasEnabled(): Boolean =
+        packageManager.getComponentEnabledSetting(homeAlias()) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    /**
+     * DONT_KILL_APP matters. Without it, changing our own component state
+     * restarts the process - so the very act of switching HOME off during a
+     * crash loop would kill the app before it could report that it had.
+     */
+    private fun setHomeAlias(enabled: Boolean) {
+        packageManager.setComponentEnabledSetting(
+            homeAlias(),
+            if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+    }
+
+    private fun homeIntent() = Intent(Intent.ACTION_MAIN)
+        .addCategory(Intent.CATEGORY_HOME)
+
+    private fun currentHome(): String? = try {
+        packageManager.resolveActivity(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+    } catch (e: Throwable) {
+        null
+    }
+
+    /**
+     * The safety assertion behind every launcher decision: if this ever returns
+     * empty while we are HOME, there is nothing left to fall back to and
+     * disabling ourselves would leave the TV with no launcher at all.
+     */
+    private fun otherHomeApps(): List<String> = try {
+        packageManager
+            .queryIntentActivities(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }
+            .filter { it != packageName }
+            .distinct()
+    } catch (e: Throwable) {
+        emptyList()
+    }
+
+    /**
+     * Best effort only. This panel has no com.android.settings, so the intent
+     * can simply not resolve - which is fine, because the real escape is
+     * disabling the alias, and that needs nobody's Settings app.
+     */
+    private fun openHomeSettings(): Boolean = try {
+        startActivity(
+            Intent(android.provider.Settings.ACTION_HOME_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: Throwable) {
+        false
     }
 
     private fun hasStorage(): Boolean =

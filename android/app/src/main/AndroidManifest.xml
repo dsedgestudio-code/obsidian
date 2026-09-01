@@ -55,6 +55,38 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Obsidian as HOME lives on an ALIAS, not on MainActivity itself,
+             and it ships DISABLED. Both of those are about not getting locked
+             out of a TV in somebody else's house.
+
+             1. Installing this APK - on a phone, on a test device - must never
+                make Obsidian a launcher candidate by surprise. You opt in from
+                Settings, deliberately.
+
+             2. An alias can be turned off at runtime with
+                setComponentEnabledSetting. That is the escape hatch: disable
+                it and Obsidian stops being a HOME candidate at all, so the
+                next HOME press lands on the TV's own launcher. Safe mode does
+                this automatically after a crash loop, which is what stops a
+                bad build from leaving the TV as a black rectangle.
+
+             That escape does not depend on the Settings app, which matters
+             here: the 2026-09-01 scan found com.android.settings ABSENT on
+             this panel. Disabling the alias works with nothing but us. -->
+        <activity-alias
+            android:name=".HomeActivity"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Obsidian">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity-alias>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
