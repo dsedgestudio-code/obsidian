@@ -31,25 +31,54 @@ class HeroBanner extends StatefulWidget {
   State<HeroBanner> createState() => _HeroBannerState();
 }
 
-class _HeroBannerState extends State<HeroBanner> {
+class _HeroBannerState extends State<HeroBanner>
+    with WidgetsBindingObserver {
   Timer? _timer;
   int _index = 0;
+
+  /// Was 5 seconds. Every rotation decodes a 900px-wide backdrop and runs a
+  /// 640ms cross-fade, which means two full-bleed images resident at once —
+  /// the peak-memory moment on the whole home screen. On a panel that idles at
+  /// 55°C and gets left on for hours, doing that twelve times a minute is
+  /// thermal and memory load bought with nothing. At ten feet it also reads
+  /// as calmer, not slower.
+  static const Duration _rotation = Duration(seconds: 9);
 
   List<MediaItem> get _top => widget.items.take(5).toList();
 
   @override
   void initState() {
     super.initState();
-    if (_top.length > 1) {
-      _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (!mounted) return;
-        setState(() => _index = (_index + 1) % _top.length);
-      });
+    WidgetsBinding.instance.addObserver(this);
+    _start();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    if (_top.length < 2) return;
+    _timer = Timer.periodic(_rotation, (_) {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _top.length);
+    });
+  }
+
+  /// A Dart Timer keeps firing while the app is paused — the engine is still
+  /// alive. Left alone, this carousel decodes backdrops and cross-fades them
+  /// behind whatever the user actually switched to, for as long as the app is
+  /// in memory. Once Obsidian is the launcher, that is permanently.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _start();
+    } else {
+      _timer?.cancel();
+      _timer = null;
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }

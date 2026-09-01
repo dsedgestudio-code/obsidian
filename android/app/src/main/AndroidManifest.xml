@@ -87,6 +87,20 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Skia, not Impeller.
+             The device scan reports vulkan: false, so Impeller would fall back
+             to its OpenGL ES backend on an Amlogic GPU driver from 2018 — the
+             least-travelled combination Flutter has, on a TV in another house
+             that we cannot attach a debugger to. Skia is the mature path on
+             API 28 and the one this app was built and measured against.
+
+             Flip this to true to try Impeller, but only with the TV in front
+             of you: if it fails, it fails as a black screen, and the way you
+             would find out is safe mode handing back the HOME role. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

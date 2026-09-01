@@ -98,7 +98,15 @@ class _MediaCardState extends State<MediaCard> {
               fit: BoxFit.cover,
               // Cap the DECODE, not just the download. Without this every poster
               // is decoded at full source resolution into RAM we do not have.
-              memCacheWidth: (Layout.cardWidth(w) * 2).round(),
+              //
+              // The multiplier is the REAL pixel ratio, not a hardcoded 2. This
+              // panel reports 1.5, so decoding at 2x was pushing 78% more
+              // pixels than the screen can show — 743KB per poster instead of
+              // 418KB, against a 40MB image cache. Posters are the densest
+              // thing on screen, so this is where that budget actually goes.
+              memCacheWidth:
+                  (Layout.cardWidth(w) * MediaQuery.devicePixelRatioOf(context))
+                      .round(),
               fadeInDuration: const Duration(milliseconds: 200),
               placeholder: (_, __) => const ColoredBox(color: AppColors.shimmerBase),
               errorWidget: (_, __, ___) => const Icon(
