@@ -28,19 +28,16 @@ class RowListScreen extends StatelessWidget {
     return ListView.builder(
       cacheExtent: lookahead,
       padding: const EdgeInsets.only(bottom: 24),
-      itemCount: rows.length + (heroSource != null ? 1 : 0) + 1,
+      itemCount: rows.length + (heroSource != null ? 1 : 0),
       itemBuilder: (context, i) {
         if (heroSource != null) {
           if (i == 0) return _Hero(spec: heroSource!);
           i -= 1;
         }
-        if (i < rows.length) {
-          return ContentRow(
-            spec: rows[i],
-            onSelect: (item) => _openDetail(context, item),
-          );
-        }
-        return const _ComingSoonRow();
+        return ContentRow(
+          spec: rows[i],
+          onSelect: (item) => _openDetail(context, item),
+        );
       },
     );
   }
@@ -139,53 +136,3 @@ class _HeroError extends StatelessWidget {
   }
 }
 
-/// Decorative. No API call — these are provider names, not fetched data.
-class _ComingSoonRow extends StatelessWidget {
-  const _ComingSoonRow();
-
-  static const _names = ['NETFLIX', 'PRIME', 'DISNEY+', 'APPLE TV+', 'HBO'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-          child: Text(
-            'More OTT Apps Coming Soon',
-            style: AppText.heading(size: 17, weight: 600, letterSpacing: 0.3),
-          ),
-        ),
-        SizedBox(
-          height: 62,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _names.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => Container(
-              width: 108,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.surface45.withValues(alpha: 0.20),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: AppColors.white.withValues(alpha: 0.07)),
-              ),
-              child: Text(
-                _names[i],
-                style: AppText.body(
-                  size: 10,
-                  weight: 700,
-                  letterSpacing: 1.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}

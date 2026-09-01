@@ -170,10 +170,13 @@ class ObsidianNavBar extends StatelessWidget {
 
   const ObsidianNavBar({super.key, required this.index, required this.onTap});
 
+  /// Order matters — these indices are the tab numbers MoviesShell switches
+  /// on, and the top bar only shows for the first three.
   static const _items = [
     (Icons.home_rounded, 'Home'),
     (Icons.live_tv_rounded, 'Series'),
     (Icons.movie_rounded, 'Movies'),
+    (Icons.bookmark_rounded, 'My List'),
     (Icons.search_rounded, 'Search'),
     (Icons.settings_rounded, 'Settings'),
   ];

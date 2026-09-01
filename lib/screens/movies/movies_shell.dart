@@ -6,6 +6,7 @@ import '../../widgets/content_row.dart';
 import '../../widgets/top_bar.dart';
 import 'row_list_screen.dart';
 import 'row_specs.dart';
+import 'my_list_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
 
@@ -18,6 +19,15 @@ class MoviesShell extends StatefulWidget {
 }
 
 class _MoviesShellState extends State<MoviesShell> {
+  /// Tab indices, named because they are referenced from three places that are
+  /// nowhere near each other — the body switch, the top bar's search button,
+  /// and the "is this a row screen" test. Inserting My List at 3 silently
+  /// pointed the search button at it, which is exactly the bug these prevent.
+  /// The order must match ObsidianNavBar's item list.
+  static const int _lastRowTab = 2;
+  static const int _myListTab = 3;
+  static const int _searchTab = 4;
+
   int _tab = 0;
   String _provider = 'All';
 
@@ -33,7 +43,7 @@ class _MoviesShellState extends State<MoviesShell> {
   /// ponytail: swap to IndexedStack if the TV turns out to have 2GB and losing
   /// scroll position annoys more than the memory does.
   Widget get _body {
-    if (_provider != 'All' && _tab <= 2) {
+    if (_provider != 'All' && _tab <= _lastRowTab) {
       final id = providerIds[_provider];
       if (id != null) {
         return RowListScreen(rows: providerRows(_provider, id));
@@ -43,14 +53,15 @@ class _MoviesShellState extends State<MoviesShell> {
       0 => const RowListScreen(rows: homeRows, heroSource: trendingAll),
       1 => const RowListScreen(rows: seriesRows),
       2 => const RowListScreen(rows: movieRows),
-      3 => const SearchScreen(),
+      _myListTab => const MyListScreen(),
+      _searchTab => const SearchScreen(),
       _ => const SettingsScreen(),
     };
   }
 
   @override
   Widget build(BuildContext context) {
-    final showTopBar = _tab <= 2;
+    final showTopBar = _tab <= _lastRowTab;
 
     return Scaffold(
       backgroundColor: AppColors.black,
@@ -62,7 +73,7 @@ class _MoviesShellState extends State<MoviesShell> {
               TopBar(
                 selectedProvider: _provider,
                 onProviderSelected: (p) => setState(() => _provider = p),
-                onSearch: () => setState(() => _tab = 3),
+                onSearch: () => setState(() => _tab = _searchTab),
               ),
             Expanded(
               // Keyed so switching tabs (or provider) tears down the old row

@@ -7,6 +7,7 @@ import '../../constants/app_theme.dart';
 import '../../constants/layout.dart';
 import '../../models/media_item.dart';
 import '../../services/tmdb_service.dart';
+import '../../services/my_list_service.dart';
 import '../../services/settings_service.dart';
 import '../../models/yt_video.dart';
 import '../../widgets/media_card.dart';
@@ -232,6 +233,7 @@ class _DetailScreenState extends State<DetailScreen> {
           _PlayRow(
             hasSource: SettingsService.instance.hasSource,
             trailerKey: d.trailerKey,
+            item: item,
             onPlay: () => _play(item),
             onTrailer: () => _playTrailer(item, d),
           ),
@@ -398,12 +400,14 @@ class _PlayButtonState extends State<_PlayButton> {
 class _PlayRow extends StatelessWidget {
   final bool hasSource;
   final String? trailerKey;
+  final MediaItem item;
   final VoidCallback onPlay;
   final VoidCallback onTrailer;
 
   const _PlayRow({
     required this.hasSource,
     required this.trailerKey,
+    required this.item,
     required this.onPlay,
     required this.onTrailer,
   });
@@ -428,6 +432,21 @@ class _PlayRow extends StatelessWidget {
               _PlayButton(
                   label: 'Trailer', filled: false, onPressed: onTrailer),
             ],
+            const SizedBox(width: 10),
+            // Rebuilt from the service rather than local state, so the label is
+            // right whichever screen the item was last toggled from — the hero
+            // banner has the same control.
+            ListenableBuilder(
+              listenable: MyListService.instance,
+              builder: (context, _) {
+                final saved = MyListService.instance.contains(item);
+                return _PlayButton(
+                  label: saved ? '✓  My List' : '＋  My List',
+                  filled: false,
+                  onPressed: () => MyListService.instance.toggle(item),
+                );
+              },
+            ),
           ],
         ),
         if (!hasSource) ...[
