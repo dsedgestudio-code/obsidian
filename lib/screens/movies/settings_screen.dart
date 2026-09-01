@@ -10,6 +10,7 @@ import '../../services/yt_repository.dart';
 import '../../services/youtube_data_service.dart';
 import 'device_scan_screen.dart';
 import 'optimizer_screen.dart';
+import 'sentinel_screen.dart';
 import 'diagnostics_screen.dart';
 
 /// Everything here used to require editing Dart and rebuilding an APK. On a TV
@@ -396,6 +397,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'assumes.',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const DeviceScanScreen(),
+                    )),
+              ),
+              const Divider(color: Colors.white12, height: 24),
+              _ActionTile(
+                icon: Icons.change_history_rounded,
+                label: 'Sentinel — what changed',
+                subtitle:
+                    'Snapshots the whole device and compares it with the last '
+                    'one, plus the four things that must stay true. This is '
+                    'what tells you whether a change actually took.',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const SentinelScreen(),
                     )),
               ),
               const Divider(color: Colors.white12, height: 24),

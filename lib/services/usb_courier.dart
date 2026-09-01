@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'sentinel.dart';
 import 'settings_service.dart';
 import 'system_probe_service.dart';
 import 'usb_payload.dart';
@@ -166,6 +167,29 @@ class UsbCourier {
       final report = await SystemProbeService.instance.run();
       await File('${dir.path}/obsidian_device_scan.txt')
           .writeAsString(report.toReport());
+
+      // What CHANGED since the stick was last here. The full scan says what
+      // the device is; this says what somebody did to it between visits,
+      // which is the thing that is otherwise impossible to reconstruct.
+      final diff = await Sentinel.instance.captureAndDiff();
+      final invariants = await Sentinel.instance.invariants();
+      final b = StringBuffer()
+        ..writeln('OBSIDIAN — SINCE LAST VISIT')
+        ..writeln(DateTime.now().toIso8601String())
+        ..writeln('=' * 60)
+        ..writeln()
+        ..writeln('MUST STAY TRUE');
+      for (final i in invariants) {
+        b.writeln('  [${i.holds ? "ok" : (i.critical ? "FAIL" : "warn")}] '
+            '${i.name}');
+        b.writeln('        ${i.detail}');
+      }
+      b
+        ..writeln()
+        ..writeln('=' * 60)
+        ..writeln()
+        ..writeln(Sentinel.instance.formatDiff(diff));
+      await File('${dir.path}/obsidian_changes.txt').writeAsString(b.toString());
 
       // Append, never overwrite: every trip the stick makes is one more line,
       // so the history of what this TV has had done to it travels with it.

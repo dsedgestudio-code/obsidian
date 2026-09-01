@@ -37,9 +37,10 @@ Unplug the stick, put it in a computer, and look in:
 
     Android/data/com.merlin.obsidian/files/
 
-Two files will be there:
+Three files will be there:
 
     obsidian_device_scan.txt    what the TV looks like right now
+    obsidian_changes.txt        what changed since last time
     obsidian_journal.log        one line per time the stick was plugged in
 
 Send those back.
