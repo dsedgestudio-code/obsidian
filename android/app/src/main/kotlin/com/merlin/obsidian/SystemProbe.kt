@@ -153,6 +153,54 @@ object SystemProbe {
         )
     }
 
+    /** Public alias so the optimizer can re-read memory without a full collect. */
+    fun memorySnapshot(ctx: Context): Map<String, Any?> = memory(ctx)
+
+    /**
+     * Every installed package, for the optimizer's triage list.
+     *
+     * Note what is deliberately NOT here: per-app memory. Since API 26,
+     * getRunningAppProcesses and getRunningServices return only the caller's
+     * own processes, and getPackageSizeInfo is gone. An app on this platform
+     * simply cannot measure what another app is costing, and inventing a
+     * number would be worse than admitting the gap - so the optimizer ranks by
+     * evidence about what a package IS, and measures the result as free RAM
+     * before and after.
+     */
+    fun inventory(ctx: Context): List<Map<String, Any?>> {
+        val pm = ctx.packageManager
+        val all = try {
+            pm.getInstalledApplications(0)
+        } catch (e: Throwable) {
+            return emptyList()
+        }
+
+        return all.map { ai ->
+            val pkg = ai.packageName
+            mapOf(
+                "packageName" to pkg,
+                "label" to try {
+                    pm.getApplicationLabel(ai).toString()
+                } catch (e: Throwable) { pkg },
+                "system" to
+                    ((ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0),
+                // An updated system app has had its APK replaced from the Play
+                // Store, so disabling it reverts to the factory version rather
+                // than removing it - worth telling the user apart from the rest.
+                "updatedSystem" to
+                    ((ai.flags and
+                        android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0),
+                "enabled" to ai.enabled,
+                "hasLauncher" to try {
+                    pm.getLaunchIntentForPackage(pkg) != null
+                } catch (e: Throwable) { false },
+                "versionName" to try {
+                    pm.getPackageInfo(pkg, 0).versionName
+                } catch (e: Throwable) { null },
+            )
+        }.sortedBy { it["packageName"] as? String ?: "" }
+    }
+
     private fun memory(ctx: Context): Map<String, Any?> {
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val mi = ActivityManager.MemoryInfo()

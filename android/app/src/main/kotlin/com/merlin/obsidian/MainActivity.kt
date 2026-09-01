@@ -53,6 +53,21 @@ class MainActivity : FlutterActivity() {
                     // just to read navigator.userAgent.
                     "userAgent" -> result.success(
                         android.webkit.WebSettings.getDefaultUserAgent(applicationContext))
+                    // Full package inventory, for the optimizer's triage list.
+                    // Kept out of "collect" because that report is meant to be
+                    // read by a human on a TV screen and 97 rows would bury it.
+                    "inventory" -> try {
+                        result.success(SystemProbe.inventory(applicationContext))
+                    } catch (e: Throwable) {
+                        result.success(listOf<Map<String, Any?>>())
+                    }
+                    // Cheap enough to poll: this is what before/after actually
+                    // means when the optimizer claims it freed something.
+                    "memory" -> try {
+                        result.success(SystemProbe.memorySnapshot(applicationContext))
+                    } catch (e: Throwable) {
+                        result.success(mapOf<String, Any?>())
+                    }
                     "collect" -> try {
                         result.success(SystemProbe.collect(applicationContext))
                     } catch (e: Throwable) {

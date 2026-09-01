@@ -9,6 +9,7 @@ import '../../services/tmdb_service.dart';
 import '../../services/yt_repository.dart';
 import '../../services/youtube_data_service.dart';
 import 'device_scan_screen.dart';
+import 'optimizer_screen.dart';
 import 'diagnostics_screen.dart';
 
 /// Everything here used to require editing Dart and rebuilding an APK. On a TV
@@ -395,6 +396,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'assumes.',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const DeviceScanScreen(),
+                    )),
+              ),
+              const Divider(color: Colors.white12, height: 24),
+              _ActionTile(
+                icon: Icons.speed_rounded,
+                label: 'Optimize this device',
+                subtitle:
+                    'Every installed package, classified. Writes a reversible '
+                    'adb script for the ones worth switching off. Panel '
+                    'drivers and core Android are never offered.',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const OptimizerScreen(),
                     )),
               ),
               const Divider(color: Colors.white12, height: 24),
