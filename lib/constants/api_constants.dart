@@ -42,7 +42,7 @@ const String tmdbBasePath = '/3';
 /// Placeholders: {id}  {type}  {title}  {season}  {episode}
 ///   e.g.  https://your-source.com/embed/{type}/{id}
 /// ============================================================
-const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}';
+const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}?lang={lang}';
 
 /// ============================================================
 /// MERLIN: SEPARATE TV TEMPLATE
@@ -58,7 +58,7 @@ const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}';
 ///
 /// Placeholders: {id}  {type}  {title}  {season}  {episode}
 /// ============================================================
-const String defaultTvSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}/{season}{episode}';
+const String defaultTvSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}/{season}/{episode}?lang={lang}';
 
 /// Image sizes are deliberately NOT 'original'.
 ///
