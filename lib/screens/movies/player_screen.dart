@@ -20,6 +20,10 @@ class PlayerScreen extends StatefulWidget {
   final int season;
   final int episode;
 
+  /// Audio language for this one title, substituted as {lang}. Null uses the
+  /// global preference from Settings.
+  final String? lang;
+
   const PlayerScreen({
     super.key,
     required this.mediaId,
@@ -27,6 +31,7 @@ class PlayerScreen extends StatefulWidget {
     required this.isTv,
     this.season = 1,
     this.episode = 1,
+    this.lang,
   });
 
   @override
@@ -59,6 +64,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         title: widget.title,
         season: widget.season,
         episode: widget.episode,
+        lang: widget.lang,
       );
 
   bool get _isPlaceholder => playbackUrl == null;

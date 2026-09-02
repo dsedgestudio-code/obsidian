@@ -111,12 +111,15 @@ class SettingsService extends ChangeNotifier {
   /// [season] and [episode] default to 1 rather than being omitted: a template
   /// containing {season}/{episode} must always produce a valid URL, and an
   /// unsubstituted placeholder left in a path is a guaranteed 404.
+  /// [lang] overrides the global preference for one title, which is what the
+  /// audio picker on the detail screen sets. Null keeps the global default.
   String? playbackUrlFor({
     required int id,
     required String type,
     required String title,
     int season = 1,
     int episode = 1,
+    String? lang,
   }) {
     final t = (type == 'tv' ? tvTemplate : sourceTemplate).trim();
     if (t.isEmpty) return null;
@@ -130,7 +133,7 @@ class SettingsService extends ChangeNotifier {
         // queryable form - so this is passed straight through to the source
         // and it decides. A provider that ignores the parameter simply serves
         // its default track, which is the old behaviour.
-        .replaceAll('{lang}', preferredAudioLanguage)
+        .replaceAll('{lang}', lang ?? preferredAudioLanguage)
         .replaceAll('{title}', Uri.encodeComponent(title));
   }
 

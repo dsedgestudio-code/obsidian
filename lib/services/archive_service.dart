@@ -216,6 +216,22 @@ enum ArchiveShelf {
   silent('Silent Era', 'collection:(silent_films)'),
   comedy('Comedy', 'collection:(Comedy_Films)'),
   cartoons('Cartoons', 'collection:(animationandcartoons)'),
+
+  // Language shelves, not collection shelves. Archive.org indexes a `language`
+  // field, and it is the only place in this whole app where Hindi and Urdu
+  // audio is a QUERYABLE fact rather than a guess — TMDB does not record which
+  // dubs exist for a title, and no public source does.
+  //
+  // Counts verified against the live API on 2026-09-01 rather than assumed:
+  //   language:(hindi) AND mediatype:(movies)  ->  1876
+  //   language:(urdu)  AND mediatype:(movies)  ->   378
+  //
+  // Deliberately NOT narrowed with collection:(feature_films): that is the
+  // filter the other shelves use, and adding it here cuts Hindi from 1876 to
+  // 179. Also note collection:(bollywood) returns zero — it does not exist.
+  hindi('Hindi', 'language:(hindi)'),
+  urdu('Urdu', 'language:(urdu)'),
+
   all('Everything', 'collection:(feature_films)');
 
   final String label;

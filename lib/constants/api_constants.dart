@@ -18,7 +18,7 @@ const String tmdbApiKey = 'a456ee9e4b266e7b118312fdc2549a3d';
 /// private, deleted, region-blocked, embedding disabled — instead of leaving
 /// you with a blank player and no reason.
 /// ============================================================
-const String defaultYoutubeApiKey = 'YOUR_YOUTUBE_API_KEY_HERE';
+const String defaultYoutubeApiKey = 'AIzaSyAWrBh0SXT5qE14aX5lrrCWKR_osDLUrZw';
 
 const String tmdbHost = 'api.themoviedb.org';
 const String tmdbBasePath = '/3';
@@ -42,7 +42,7 @@ const String tmdbBasePath = '/3';
 /// Placeholders: {id}  {type}  {title}  {season}  {episode}
 ///   e.g.  https://your-source.com/embed/{type}/{id}
 /// ============================================================
-const String defaultSourceTemplate = '';
+const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}';
 
 /// ============================================================
 /// MERLIN: SEPARATE TV TEMPLATE
@@ -58,7 +58,7 @@ const String defaultSourceTemplate = '';
 ///
 /// Placeholders: {id}  {type}  {title}  {season}  {episode}
 /// ============================================================
-const String defaultTvSourceTemplate = '';
+const String defaultTvSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}/{season}{episode}';
 
 /// Image sizes are deliberately NOT 'original'.
 ///

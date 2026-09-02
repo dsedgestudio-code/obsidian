@@ -36,6 +36,13 @@ class _DetailScreenState extends State<DetailScreen> {
   int _season = 1;
   int _episode = 1;
 
+  /// Audio track for THIS title, defaulting to the global preference.
+  ///
+  /// Per-title rather than global-only because the choice is per-title in
+  /// practice: you want a Hollywood action film in Hindi and a Pakistani drama
+  /// in its original Urdu, and a single global switch cannot express that.
+  late String _lang = SettingsService.instance.preferredAudioLanguage;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +62,7 @@ class _DetailScreenState extends State<DetailScreen> {
           isTv: item.isTv,
           season: _season,
           episode: _episode,
+          lang: _lang,
         ),
       ),
     );
@@ -230,6 +238,11 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
           ],
           const SizedBox(height: 16),
+          _AudioPicker(
+            selected: _lang,
+            onChanged: (v) => setState(() => _lang = v),
+          ),
+          const SizedBox(height: 14),
           _PlayRow(
             hasSource: SettingsService.instance.hasSource,
             trailerKey: d.trailerKey,
@@ -387,6 +400,128 @@ class _PlayButtonState extends State<_PlayButton> {
                     size: 14,
                     weight: 700,
                     color: filled ? AppColors.black : AppColors.white)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Audio track selector.
+///
+/// ## What this can and cannot promise
+///
+/// It does NOT know whether a Hindi dub of this title exists. Nothing does:
+/// TMDB records the languages a film was MADE in, not the dubbed tracks that
+/// were later produced for it, and no public API publishes that. So this sets
+/// a request, not a guarantee — it feeds {lang} to the playback source, and
+/// the source either has that track or serves its default.
+///
+/// That is why it is shown for every title rather than only where a dub is
+/// "known" to exist: pretending to know would be worse than letting you try.
+/// Sources that ignore {lang} entirely behave exactly as before.
+///
+/// Free Films is the one place in the app where Hindi and Urdu audio IS a
+/// fact rather than a request — Archive.org indexes a language field, and
+/// those shelves query it directly.
+class _AudioPicker extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  const _AudioPicker({required this.selected, required this.onChanged});
+
+  static const List<(String code, String label)> _options = [
+    ('hi', 'हिन्दी'),
+    ('ur', 'اردو'),
+    ('en', 'English'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SettingsService.instance;
+    // Shown even when the template cannot use it, with the reason. Hiding it
+    // would be the same trap the season picker had: a feature that is present
+    // but silently inert, and no way to tell from the screen why.
+    final usable = (s.sourceTemplate + s.tvTemplate).contains('{lang}');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('AUDIO',
+            style: AppText.body(size: 9, weight: 700, letterSpacing: 1.6)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (code, label) in _options)
+              _LangChip(
+                label: label,
+                active: selected == code,
+                onTap: () => onChanged(code),
+              ),
+          ],
+        ),
+        if (!usable) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Your source template has no {lang} in it, so this does nothing '
+            'yet. Add it in Settings → Playback — e.g. …/{type}/{id}?lang={lang} '
+            '— and the source will be asked for that audio track.',
+            style: AppText.body(size: 10.5, height: 1.5, color: Colors.amber),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LangChip extends StatefulWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _LangChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  State<_LangChip> createState() => _LangChipState();
+}
+
+class _LangChipState extends State<_LangChip> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      onShowHoverHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent:
+            CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap()),
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: widget.active ? AppColors.red : AppColors.surface45,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: _focused ? AppColors.white : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Text(
+            widget.label,
+            style: AppText.body(
+              size: 12,
+              weight: widget.active ? 700 : 500,
+              color: widget.active ? AppColors.white : AppColors.textSecondary,
+            ),
           ),
         ),
       ),
