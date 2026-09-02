@@ -29,7 +29,16 @@ class ContentRow extends StatefulWidget {
   final RowSpec spec;
   final void Function(MediaItem) onSelect;
 
-  const ContentRow({super.key, required this.spec, required this.onSelect});
+  /// True for the first row on screen. Its first card takes initial focus, so
+  /// the very first press of the D-pad has somewhere to go.
+  final bool autofocusFirst;
+
+  const ContentRow({
+    super.key,
+    required this.spec,
+    required this.onSelect,
+    this.autofocusFirst = false,
+  });
 
   @override
   State<ContentRow> createState() => _ContentRowState();
@@ -161,6 +170,7 @@ class _ContentRowState extends State<ContentRow> {
                     separatorBuilder: (_, __) => SizedBox(width: gap),
                     itemBuilder: (context, i) => MediaCard(
                       item: items[i],
+                      autofocus: widget.autofocusFirst && i == 0,
                       onSelect: () => widget.onSelect(items[i]),
                     ),
                   ),

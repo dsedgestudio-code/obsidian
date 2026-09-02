@@ -7,6 +7,7 @@ import '../constants/api_constants.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
 import '../constants/layout.dart';
+import 'focus_reveal.dart';
 import '../models/media_item.dart';
 import '../services/my_list_service.dart';
 import 'skeleton.dart';
@@ -204,6 +205,10 @@ class _HeroBannerState extends State<HeroBanner>
                 icon: Icons.play_arrow_rounded,
                 label: 'Play',
                 filled: true,
+                // The home screen's entry point for the remote. Without this
+                // nothing on the Home tab holds focus and the first D-pad
+                // press does nothing at all.
+                autofocus: true,
                 onPressed: () => widget.onPlay(item),
               ),
               const SizedBox(width: 14),
@@ -283,6 +288,7 @@ class _HeroButton extends StatefulWidget {
   final IconData icon;
   final String label;
   final bool filled;
+  final bool autofocus;
   final VoidCallback onPressed;
 
   const _HeroButton({
@@ -290,13 +296,15 @@ class _HeroButton extends StatefulWidget {
     required this.label,
     required this.filled,
     required this.onPressed,
+    this.autofocus = false,
   });
 
   @override
   State<_HeroButton> createState() => _HeroButtonState();
 }
 
-class _HeroButtonState extends State<_HeroButton> {
+class _HeroButtonState extends State<_HeroButton>
+    with FocusReveal<_HeroButton> {
   bool _focused = false;
 
   @override
@@ -315,6 +323,8 @@ class _HeroButtonState extends State<_HeroButton> {
         : (filled ? AppColors.black : AppColors.white);
 
     return FocusableActionDetector(
+      autofocus: widget.autofocus,
+      onFocusChange: revealOnFocus,
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {

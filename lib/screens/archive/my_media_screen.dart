@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_theme.dart';
@@ -24,13 +25,53 @@ class _MyMediaScreenState extends State<MyMediaScreen> {
   final List<_Recent> _recent = [];
   bool _picking = false;
 
+  /// Asks the platform whether anything can answer a file pick BEFORE opening
+  /// one.
+  ///
+  /// This is what left the button stuck on "opening". file_picker fires an
+  /// intent and waits for a result; if no activity on the device can handle
+  /// it, no result ever comes back and the future never completes — no error,
+  /// no timeout, just a spinner forever. Stripped TV images routinely ship
+  /// without a document picker, and this panel has no com.android.settings
+  /// either, so it is exactly the kind of device where that happens.
+  static const MethodChannel _probe = MethodChannel('obsidian/probe');
+
+  Future<bool> _pickerExists() async {
+    try {
+      return await _probe.invokeMethod<bool>('canPickMedia') ?? true;
+    } catch (_) {
+      return true; // Unknown: let the attempt proceed rather than block it.
+    }
+  }
+
   Future<void> _pick() async {
     if (_picking) return;
     setState(() => _picking = true);
     try {
+      if (!await _pickerExists()) {
+        if (mounted) {
+          _toast('This device has no file browser to pick with.\n\n'
+              'Play from Free Films instead, or copy videos onto a USB stick '
+              'and use the TV\'s own media player.');
+        }
+        return;
+      }
+
+      // Even with a picker present, a vendor one can return nothing at all.
+      // The timeout does not cancel the intent — nothing can — but it releases
+      // the button so the screen stops looking frozen.
       final file = await FilePicker.pickFile(
         type: FileType.video,
         dialogTitle: 'Choose a video',
+      ).timeout(
+        const Duration(minutes: 2),
+        onTimeout: () {
+          if (mounted) {
+            _toast('The file browser did not respond. Try again, or use Free '
+                'Films.');
+          }
+          return null;
+        },
       );
       if (!mounted || file == null) return;
 

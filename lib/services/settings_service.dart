@@ -21,6 +21,7 @@ class SettingsService extends ChangeNotifier {
   static const _kRegion = 'watch_region';
   static const _kSourceTemplate = 'source_template';
   static const _kTvTemplate = 'tv_source_template';
+  static const _kAudioLang = 'preferred_audio_language';
 
   SharedPreferences? _prefs;
 
@@ -37,6 +38,8 @@ class SettingsService extends ChangeNotifier {
     _watchRegion = _prefs?.getString(_kRegion) ?? 'IN';
     _sourceTemplate = _prefs?.getString(_kSourceTemplate) ?? '';
     _tvTemplate = _prefs?.getString(_kTvTemplate) ?? '';
+
+    _audioLang = _prefs?.getString(_kAudioLang) ?? 'hi';
     notifyListeners();
   }
 
@@ -122,7 +125,24 @@ class SettingsService extends ChangeNotifier {
         .replaceAll('{type}', type)
         .replaceAll('{season}', '$season')
         .replaceAll('{episode}', '$episode')
+        // Audio language, for sources that can serve a dub. TMDB cannot tell
+        // us which dubs exist for a title - nobody publishes that in a
+        // queryable form - so this is passed straight through to the source
+        // and it decides. A provider that ignores the parameter simply serves
+        // its default track, which is the old behaviour.
+        .replaceAll('{lang}', preferredAudioLanguage)
         .replaceAll('{title}', Uri.encodeComponent(title));
+  }
+
+  /// ISO 639-1, lower case. Substituted into a source template as {lang}.
+  /// 'hi' Hindi, 'ur' Urdu, 'en' English.
+  String _audioLang = 'hi';
+  String get preferredAudioLanguage => _audioLang;
+
+  Future<void> setPreferredAudioLanguage(String v) async {
+    _audioLang = v.trim().toLowerCase();
+    await _prefs?.setString(_kAudioLang, _audioLang);
+    notifyListeners();
   }
 
   Future<void> setTvTemplate(String v) async {

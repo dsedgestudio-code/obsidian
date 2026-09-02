@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../services/browser_ua.dart';
@@ -41,6 +42,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _blocked = 0;
   bool _blockedVisible = false;
   Timer? _noticeTimer;
+
+  /// The way back out of the WebView. See build().
+  final FocusNode _backFocus = FocusNode(debugLabel: 'player-back');
 
 
   // ============================================================
@@ -203,6 +207,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _noticeTimer?.cancel();
+    _backFocus.dispose();
     // Tear the WebView down on the way out. Leaving a video page warm behind the
     // UI is the fastest way to get killed by the low-memory killer on this TV.
     _controller?.loadRequest(Uri.parse('about:blank'));
@@ -214,7 +219,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.black,
-      body: Stack(
+      // A WebView swallows D-pad keys once it has focus, and an embed page has
+      // no focusable elements of its own — so on a remote the controls became
+      // unreachable and the screen felt frozen. UP (or the menu key) pulls
+      // focus back out to our own buttons, which is the standard way out of a
+      // full-screen player on a television.
+      body: Focus(
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          final k = event.logicalKey;
+          if (k == LogicalKeyboardKey.arrowUp ||
+              k == LogicalKeyboardKey.contextMenu ||
+              k == LogicalKeyboardKey.tvContentsMenu) {
+            _backFocus.requestFocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
         children: [
           if (_controller != null)
             WebViewWidget(controller: _controller!)
@@ -265,6 +287,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Row(
                 children: [
                   IconButton(
+                    focusNode: _backFocus,
+                    // Something must hold focus the moment the screen opens or
+                    // the remote has no anchor and the first press goes nowhere.
+                    autofocus: true,
+                    focusColor: AppColors.red,
                     icon: const Icon(Icons.arrow_back, color: AppColors.white),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -272,6 +299,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   if (_controller != null)
                     IconButton(
                       tooltip: 'Reload',
+                      focusColor: AppColors.red,
                       icon: const Icon(Icons.refresh_rounded,
                           color: AppColors.white),
                       onPressed: _reload,
@@ -281,6 +309,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

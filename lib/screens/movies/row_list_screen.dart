@@ -36,6 +36,9 @@ class RowListScreen extends StatelessWidget {
         }
         return ContentRow(
           spec: rows[i],
+          // With a hero on screen the hero's Play button already claims focus,
+          // so the first row must not fight it for the same first frame.
+          autofocusFirst: i == 0 && heroSource == null,
           onSelect: (item) => _openDetail(context, item),
         );
       },

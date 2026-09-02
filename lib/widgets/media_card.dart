@@ -5,6 +5,7 @@ import '../constants/api_constants.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
 import '../constants/layout.dart';
+import 'focus_reveal.dart';
 import '../models/media_item.dart';
 
 // Sizes now come from Layout so the app scales from a dev browser window to a
@@ -17,13 +18,22 @@ class MediaCard extends StatefulWidget {
   final MediaItem item;
   final VoidCallback onSelect;
 
-  const MediaCard({super.key, required this.item, required this.onSelect});
+  /// Something must hold focus before a D-pad press does anything at all.
+  /// The first card of the first row claims it.
+  final bool autofocus;
+
+  const MediaCard({
+    super.key,
+    required this.item,
+    required this.onSelect,
+    this.autofocus = false,
+  });
 
   @override
   State<MediaCard> createState() => _MediaCardState();
 }
 
-class _MediaCardState extends State<MediaCard> {
+class _MediaCardState extends State<MediaCard> with FocusReveal<MediaCard> {
   bool _focused = false;
 
   @override
@@ -33,6 +43,10 @@ class _MediaCardState extends State<MediaCard> {
       width: Layout.cardWidth(w),
       height: Layout.cardHeight(w),
       child: FocusableActionDetector(
+        autofocus: widget.autofocus,
+        // Hover must NOT reveal. A mouse moving across the grid would scroll
+        // the view out from under the pointer; only the remote should steer.
+        onFocusChange: revealOnFocus,
         onShowFocusHighlight: (v) => setState(() => _focused = v),
         onShowHoverHighlight: (v) => setState(() => _focused = v),
         actions: {

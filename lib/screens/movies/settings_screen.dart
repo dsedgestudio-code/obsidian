@@ -323,6 +323,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const Divider(color: Colors.white12, height: 24),
+              const Divider(color: Colors.white12, height: 24),
+              _EditRow(
+                label: 'Audio language',
+                value: _settings.preferredAudioLanguage,
+                ok: true,
+                subtitle:
+                    'Substituted into a source template as {lang}. Only does '
+                    'something if your source can serve a dub — TMDB does not '
+                    'know which dubs exist, so the source decides. Use hi, ur '
+                    'or en.',
+                onTap: () => _edit(
+                  title: 'Preferred audio language',
+                  hint: 'hi',
+                  current: _settings.preferredAudioLanguage,
+                  onSave: _settings.setPreferredAudioLanguage,
+                ),
+              ),
+              const Divider(color: Colors.white12, height: 24),
               _EditRow(
                 label: 'TV source',
                 value: _settings.hasTvTemplate

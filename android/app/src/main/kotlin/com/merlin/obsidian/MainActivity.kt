@@ -68,6 +68,12 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Throwable) {
                         result.success(mapOf<String, Any?>())
                     }
+                    // Is there anything on this device that can answer a file
+                    // pick? On a stripped TV image there often is not - this
+                    // panel has no com.android.settings either - and an intent
+                    // that resolves to nothing never returns a result, so the
+                    // picker sits on "opening" forever with no error.
+                    "canPickMedia" -> result.success(canPickMedia())
                     "collect" -> try {
                         result.success(SystemProbe.collect(applicationContext))
                     } catch (e: Throwable) {
@@ -119,6 +125,31 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /**
+     * Both intents file_picker can use. Either one resolving is enough; only
+     * when NEITHER does is picking genuinely impossible.
+     */
+    private fun canPickMedia(): Boolean = try {
+        val pm = packageManager
+        val candidates = listOf(
+            Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "video/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            },
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                type = "video/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            },
+        )
+        candidates.any {
+            pm.queryIntentActivities(it, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()
+        }
+    } catch (e: Throwable) {
+        // Unknown is reported as "yes" so a probe failure never blocks a
+        // feature that might work perfectly well.
+        true
     }
 
     private fun homeAlias() = ComponentName(this, "$packageName.HomeActivity")

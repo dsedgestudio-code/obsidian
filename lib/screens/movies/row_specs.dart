@@ -22,8 +22,14 @@ const popularSeries =
 const List<RowSpec> homeRows = [
   trendingAll,
   netflixOriginals,
+  RowSpec('Hindi Movies',
+      '/discover/movie?with_original_language=hi&sort_by=popularity.desc',
+      fallbackType: 'movie'),
   popularMovies,
   popularSeries,
+  RowSpec('Urdu Drama',
+      '/discover/tv?with_original_language=ur&sort_by=popularity.desc',
+      fallbackType: 'tv'),
   RowSpec('Action & Adventure',
       '/discover/tv?with_genres=10759', fallbackType: 'tv'),
 ];
@@ -33,6 +39,12 @@ const List<RowSpec> homeRows = [
 const List<RowSpec> seriesRows = [
   popularSeries,
   netflixOriginals,
+  RowSpec('Hindi Series',
+      '/discover/tv?with_original_language=hi&sort_by=popularity.desc',
+      fallbackType: 'tv'),
+  RowSpec('Urdu Drama',
+      '/discover/tv?with_original_language=ur&sort_by=popularity.desc',
+      fallbackType: 'tv'),
   RowSpec('Top Rated', '/tv/top_rated', fallbackType: 'tv'),
   RowSpec('Drama', '/discover/tv?with_genres=18', fallbackType: 'tv'),
   RowSpec('Comedy', '/discover/tv?with_genres=35', fallbackType: 'tv'),
@@ -41,10 +53,47 @@ const List<RowSpec> seriesRows = [
       fallbackType: 'tv'),
 ];
 
+/// Hindi and Urdu.
+///
+/// A word on what these actually are, because the distinction matters and TMDB
+/// cannot paper over it. `with_original_language` selects titles MADE in that
+/// language — Bollywood, and Pakistani film and drama. It does not and cannot
+/// mean "Hollywood films with a Hindi dub", because TMDB does not track which
+/// dubbed audio tracks exist; nobody has that data in a queryable form.
+///
+/// So these rows are honest: they are Hindi and Urdu ORIGINALS, and there are
+/// thousands of them. Getting a dubbed audio track on a foreign title is a
+/// property of the playback source, not the catalogue — which is why the source
+/// template now takes a {lang} placeholder for providers that support it.
+///
+/// sort_by=popularity.desc is explicit here. The discover default is fine for
+/// broad queries but with a language filter it surfaces a lot of very obscure
+/// entries with no poster, which look like a broken row.
+const List<RowSpec> hindiUrduRows = [
+  RowSpec('Hindi Movies',
+      '/discover/movie?with_original_language=hi&sort_by=popularity.desc',
+      fallbackType: 'movie'),
+  RowSpec('Hindi Series',
+      '/discover/tv?with_original_language=hi&sort_by=popularity.desc',
+      fallbackType: 'tv'),
+  RowSpec('Urdu Drama',
+      '/discover/tv?with_original_language=ur&sort_by=popularity.desc',
+      fallbackType: 'tv'),
+  RowSpec('Urdu Movies',
+      '/discover/movie?with_original_language=ur&sort_by=popularity.desc',
+      fallbackType: 'movie'),
+  RowSpec('Punjabi',
+      '/discover/movie?with_original_language=pa&sort_by=popularity.desc',
+      fallbackType: 'movie'),
+];
+
 /// Movies tab. Row 1 is cached from Home.
 const List<RowSpec> movieRows = [
   popularMovies,
   RowSpec('Top Rated', '/movie/top_rated', fallbackType: 'movie'),
+  RowSpec('Hindi Movies',
+      '/discover/movie?with_original_language=hi&sort_by=popularity.desc',
+      fallbackType: 'movie'),
   RowSpec('Action', '/discover/movie?with_genres=28', fallbackType: 'movie'),
   RowSpec('Horror', '/discover/movie?with_genres=27', fallbackType: 'movie'),
   RowSpec('Sci-Fi', '/discover/movie?with_genres=878', fallbackType: 'movie'),

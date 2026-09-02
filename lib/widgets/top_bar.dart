@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
 import '../constants/layout.dart';
+import 'focus_reveal.dart';
 import '../constants/catalog.dart';
 
 /// Top bar: wordmark left, provider chips centre, search right.
@@ -79,7 +80,8 @@ class ProviderChip extends StatefulWidget {
   State<ProviderChip> createState() => _ProviderChipState();
 }
 
-class _ProviderChipState extends State<ProviderChip> {
+class _ProviderChipState extends State<ProviderChip>
+    with FocusReveal<ProviderChip> {
   bool _focused = false;
 
   @override
@@ -89,6 +91,7 @@ class _ProviderChipState extends State<ProviderChip> {
 
     return FocusableActionDetector(
       enabled: enabled,
+      onFocusChange: revealOnFocus,
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {
@@ -134,12 +137,14 @@ class _IconAction extends StatefulWidget {
   State<_IconAction> createState() => _IconActionState();
 }
 
-class _IconActionState extends State<_IconAction> {
+class _IconActionState extends State<_IconAction>
+    with FocusReveal<_IconAction> {
   bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     return FocusableActionDetector(
+      onFocusChange: revealOnFocus,
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {
@@ -237,7 +242,8 @@ class _NavItem extends StatefulWidget {
   State<_NavItem> createState() => _NavItemState();
 }
 
-class _NavItemState extends State<_NavItem> {
+class _NavItemState extends State<_NavItem>
+    with FocusReveal<_NavItem> {
   bool _focused = false;
 
   @override
@@ -252,6 +258,7 @@ class _NavItemState extends State<_NavItem> {
         : (widget.active ? AppColors.red : AppColors.textSecondary);
 
     return FocusableActionDetector(
+      onFocusChange: revealOnFocus,
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {
