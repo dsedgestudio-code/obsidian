@@ -406,6 +406,40 @@ Sentinel dashboard (monitoring only, no auto-actions) → Oracle → the rest.
 
 ---
 
+## 11b. Building the APK — READ THIS BEFORE CHANGING THE BUILD
+
+Always build BOTH ABIs:
+
+```bash
+flutter build apk --release --target-platform android-arm,android-arm64
+```
+
+**Do NOT build arm-only "because the TV is 32-bit."** It was tried on
+2026-09-01 and it produced an APK that installed everywhere and ran only on
+the TV. On a 64-bit phone it showed "Obsidian keeps stopping" with no Dart
+error, no safe-mode screen, and nothing in the app's own logs.
+
+`--target-platform android-arm` strips only the FLUTTER slice. Two plugins —
+`datastore_shared_counter` and `dartjni` — ship arm64 `.so` files regardless,
+so the APK still contains a `lib/arm64-v8a/` folder. Android sees that folder,
+selects arm64-v8a as the primary ABI on any 64-bit device, and then finds no
+`libflutter.so` and no `libapp.so` inside it. UnsatisfiedLinkError, and the
+process dies before Flutter starts — which is why safe mode never catches it.
+
+The TV survived it only because the panel is 32-bit (`is64Bit: false`), so
+Android picks `armeabi-v7a`, where the engine actually is.
+
+Verify after every build — this takes two seconds and would have caught it:
+
+```bash
+unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'lib/.*\.so'
+```
+
+**Both** `armeabi-v7a` **and** `arm64-v8a` must contain `libflutter.so` and
+`libapp.so`. If one has only plugin libs, that ABI is a crash.
+
+---
+
 ## 12. Commands
 
 ```bash
