@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/tappable.dart';
 
 import '../../constants/api_constants.dart';
 import '../../constants/app_colors.dart';
@@ -188,7 +189,7 @@ class _SearchScreenState extends State<SearchScreen> {
               mainAxisSpacing: 16,
             ),
             itemCount: items.length,
-            itemBuilder: (context, i) => _ResultCard(
+            itemBuilder: (context, i) => PosterTile(
               item: items[i],
               onSelect: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => DetailScreen(item: items[i])),
@@ -243,15 +244,17 @@ class _SearchScreenState extends State<SearchScreen> {
       );
 }
 
-class _ResultCard extends StatelessWidget {
+/// Grid tile for search and the genre catalogue.
+class PosterTile extends StatelessWidget {
   final MediaItem item;
   final VoidCallback onSelect;
 
-  const _ResultCard({required this.item, required this.onSelect});
+  const PosterTile({super.key, required this.item, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Tappable(
+      radius: 6,
       onTap: onSelect,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,7 +284,11 @@ class _ResultCard extends StatelessWidget {
             style: AppText.body(size: 11, color: AppColors.white),
           ),
           Text(
-            '${item.year ?? '—'}  ·  ${item.isTv ? 'TV' : 'Movie'}',
+            [
+              item.year ?? '—',
+              item.isTv ? 'TV' : 'Movie',
+              if (item.rating > 0) '★ ${item.rating.toStringAsFixed(1)}',
+            ].join('  ·  '),
             style: AppText.body(size: 9),
           ),
         ],

@@ -309,55 +309,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             children: [
               _EditRow(
-                label: 'Movie source',
-                value: _settings.hasSource
-                    ? _settings.sourceTemplate
-                    : 'Not set',
-                ok: _settings.hasSource,
-                subtitle: 'Placeholders: {id}, {type}, {title}',
-                onTap: () => _edit(
-                  title: 'Movie source template',
-                  hint: 'https://your-source.com/embed/movie/{id}',
-                  current: _settings.sourceTemplate,
-                  onSave: _settings.setSourceTemplate,
-                ),
-              ),
-              const Divider(color: Colors.white12, height: 24),
-              const Divider(color: Colors.white12, height: 24),
-              _EditRow(
-                label: 'Audio language',
+                label: 'Subtitle language',
                 value: _settings.preferredAudioLanguage,
                 ok: true,
                 subtitle:
-                    'Substituted into a source template as {lang}. Only does '
-                    'something if your source can serve a dub — TMDB does not '
-                    'know which dubs exist, so the source decides. Use hi, ur '
-                    'or en.',
+                    'Default for new titles, substituted as {lang}. On vidsrc '
+                    'it goes in ds_lang={lang}, which sets subtitles — vidsrc '
+                    'has no dubbed-audio parameter. Use en or hi.',
                 onTap: () => _edit(
-                  title: 'Preferred audio language',
-                  hint: 'hi',
+                  title: 'Preferred subtitle language',
+                  hint: 'en',
                   current: _settings.preferredAudioLanguage,
                   onSave: _settings.setPreferredAudioLanguage,
-                ),
-              ),
-              const Divider(color: Colors.white12, height: 24),
-              _EditRow(
-                label: 'TV source',
-                value: _settings.hasTvTemplate
-                    ? _settings.tvTemplate
-                    : 'Falls back to movie source',
-                ok: _settings.hasTvTemplate,
-                subtitle:
-                    'Series usually need extra path segments, so they get '
-                    'their own template. Add {season} and {episode} and the '
-                    'picker on the detail screen fills them in. Leave empty to '
-                    'reuse the movie source.',
-                onTap: () => _edit(
-                  title: 'TV source template',
-                  hint:
-                      'https://your-source.com/embed/tv/{id}/{season}/{episode}',
-                  current: _settings.tvTemplate,
-                  onSave: _settings.setTvTemplate,
                 ),
               ),
             ],

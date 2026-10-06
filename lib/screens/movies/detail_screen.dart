@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/tappable.dart';
 
 import '../../constants/api_constants.dart';
 import '../../constants/app_colors.dart';
@@ -13,6 +14,7 @@ import '../../models/yt_video.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/skeleton.dart';
 import '../youtube/youtube_player_screen.dart';
+import '../youtube/youtube_web_screen.dart';
 import 'player_screen.dart';
 
 /// The whole screen is ONE request.
@@ -46,8 +48,70 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
-    _future = TmdbService.instance
-        .detail(widget.item.id, widget.item.isTv ? 'tv' : 'movie');
+    _future = TmdbService.instance.detail(
+      widget.item.id,
+      widget.item.isTv ? 'tv' : 'movie',
+    );
+    _check();
+    _loadEpisodes(_season);
+  }
+
+  /// Whether vidsrc has the selected title/episode. Null until known, and
+  /// null again if it could not be asked — only false changes anything.
+  bool? _onVidsrc;
+
+  /// Episode names and stills, per season, as each season is opened.
+  final Map<int, List<TvEpisode>> _episodes = {};
+
+  void _check() {
+    final item = widget.item;
+    if (item.isAnime) return;
+    final s = _season, e = _episode;
+    TmdbService.instance
+        .vidsrcHas(item.id, item.isTv ? 'tv' : 'movie', season: s, episode: e)
+        .then((v) {
+          // A slow answer for an episode since deselected must not land.
+          if (mounted && s == _season && e == _episode) {
+            setState(() => _onVidsrc = v);
+          }
+        });
+  }
+
+  void _loadEpisodes(int season) {
+    if (!widget.item.isTv || _episodes.containsKey(season)) return;
+    TmdbService.instance
+        .episodes(widget.item.id, season)
+        .then((v) {
+          if (mounted) setState(() => _episodes[season] = v);
+        })
+        // The number pills remain, so a failed call costs only the names.
+        .catchError((_) {});
+  }
+
+  /// Pakistani dramas are on no embed source, but their channels post full
+  /// episodes on YouTube — so a missing title gets a search there.
+  void _searchYoutube(MediaItem item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => YoutubeWebScreen(
+          searchQuery: item.isTv
+              ? '${item.title} episode $_episode'
+              : '${item.title} full movie',
+        ),
+      ),
+    );
+  }
+
+  static String? _cinemaNote(MediaItem item) {
+    final date = item.releaseDate;
+    if (date == null) return null;
+    final days = DateTime.now().difference(date).inDays;
+    if (days < 0) return 'Not released yet — there is nothing to play.';
+    // ponytail: 60 days is a guess at the cinema window, not a fact per film.
+    if (!item.isTv && days < 60) {
+      return 'Still in cinemas — any copy online is likely a camera recording.';
+    }
+    return null;
   }
 
   /// Play always means the film. PlayerScreen shows the "no source configured"
@@ -63,6 +127,27 @@ class _DetailScreenState extends State<DetailScreen> {
           season: _season,
           episode: _episode,
           lang: _lang,
+          // vidsrc said it has no copy, so start on the first backup.
+          source: _onVidsrc == false ? 1 : 0,
+        ),
+      ),
+    );
+  }
+
+  /// Miruro's search for this title, full screen. Miruro has its own sub/dub
+  /// toggle, server list and episode picker, so none of ours apply.
+  void _watchAnime(MediaItem item) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          mediaId: item.id,
+          title: item.title,
+          isTv: item.isTv,
+          url: animeSearchTemplate.replaceAll(
+            '{title}',
+            Uri.encodeComponent(item.title),
+          ),
+          allowedHosts: animeHosts,
         ),
       ),
     );
@@ -110,24 +195,28 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Widget _error(String message) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: AppText.body(size: 13, height: 1.5)),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text('Back',
-                    style: AppText.body(size: 13, color: AppColors.red)),
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(30),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppText.body(size: 13, height: 1.5),
           ),
-        ),
-      );
+          const SizedBox(height: 16),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              'Back',
+              style: AppText.body(size: 13, color: AppColors.red),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _content(MediaDetail d) {
     final item = d.item;
@@ -155,7 +244,8 @@ class _DetailScreenState extends State<DetailScreen> {
               imageUrl: url,
               fit: BoxFit.cover,
               memCacheWidth: 900,
-              placeholder: (_, __) => const ColoredBox(color: AppColors.shimmerBase),
+              placeholder: (_, __) =>
+                  const ColoredBox(color: AppColors.shimmerBase),
               errorWidget: (_, __, ___) =>
                   const ColoredBox(color: AppColors.shimmerBase),
             )
@@ -186,9 +276,11 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Widget _meta(MediaDetail d) {
     final item = d.item;
+    final cinemaNote = _cinemaNote(item);
     final bits = <String>[
       if (item.year != null) item.year!,
       if (d.runtimeMinutes != null) '${d.runtimeMinutes} min',
+      if (d.episodeCount != null) '${d.episodeCount} episodes',
       if (item.rating > 0) '★ ${item.rating.toStringAsFixed(1)}',
       item.isTv ? 'Series' : 'Film',
     ];
@@ -198,10 +290,15 @@ class _DetailScreenState extends State<DetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.title,
-              style: AppText.heading(size: 26, weight: 600, letterSpacing: 0.8)),
+          Text(
+            item.title,
+            style: AppText.heading(size: 26, weight: 600, letterSpacing: 0.8),
+          ),
           const SizedBox(height: 8),
-          Text(bits.join('   ·   '), style: AppText.body(size: 11, weight: 600)),
+          Text(
+            bits.join('   ·   '),
+            style: AppText.body(size: 11, weight: 600),
+          ),
           if (d.genreNames.isNotEmpty) ...[
             const SizedBox(height: 10),
             Wrap(
@@ -210,46 +307,107 @@ class _DetailScreenState extends State<DetailScreen> {
               children: [
                 for (final g in d.genreNames)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.surface45,
                       borderRadius: BorderRadius.circular(3),
                     ),
-                    child: Text(g,
-                        style: AppText.body(
-                            size: 9, weight: 600, color: AppColors.white)),
+                    child: Text(
+                      g,
+                      style: AppText.body(
+                        size: 9,
+                        weight: 600,
+                        color: AppColors.white,
+                      ),
+                    ),
                   ),
               ],
             ),
           ],
           // Series get a picker before the Play button, because Play needs to
           // know which episode it means.
-          if (item.isTv && d.seasons.isNotEmpty) ...[
+          if (item.isTv && d.seasons.isNotEmpty && !item.isAnime) ...[
             const SizedBox(height: 20),
             _SeasonPicker(
               seasons: d.seasons,
               season: _season,
               episode: _episode,
-              onChanged: (s, e) => setState(() {
-                _season = s;
-                _episode = e;
-              }),
+              episodes: _episodes[_season],
+              onChanged: (s, e) {
+                setState(() {
+                  _season = s;
+                  _episode = e;
+                  _onVidsrc = null;
+                });
+                _check();
+                _loadEpisodes(s);
+              },
             ),
           ],
-          const SizedBox(height: 16),
-          _AudioPicker(
-            selected: _lang,
-            onChanged: (v) => setState(() => _lang = v),
-          ),
+          if (item.isAnime) ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.red,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                onPressed: () => _watchAnime(item),
+                child: Text(
+                  '▶  Watch on Miruro',
+                  style: AppText.body(
+                    size: 14,
+                    weight: 700,
+                    color: AppColors.white,
+                  ),
+                ),
+              ),
+            ),
+          ] else if (item.isTv) ...[
+            // Series only: the movie link cannot carry a subtitle language.
+            const SizedBox(height: 16),
+            _AudioPicker(
+              selected: _lang,
+              onChanged: (v) => setState(() => _lang = v),
+            ),
+          ],
           const SizedBox(height: 14),
           _PlayRow(
+            showPlay: !item.isAnime,
             hasSource: SettingsService.instance.hasSource,
             trailerKey: d.trailerKey,
             item: item,
             onPlay: () => _play(item),
             onTrailer: () => _playTrailer(item, d),
           ),
+          if (_onVidsrc == false && !item.isAnime) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Not on Source 1. Play will try a backup source — or look for '
+              'it on YouTube.',
+              style: AppText.body(size: 10.5, height: 1.5, color: Colors.amber),
+            ),
+            const SizedBox(height: 8),
+            _PlayButton(
+              label: 'Search YouTube',
+              filled: false,
+              onPressed: () => _searchYoutube(item),
+            ),
+          ],
+          if (cinemaNote != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              cinemaNote,
+              style: AppText.body(size: 10.5, height: 1.5, color: Colors.amber),
+            ),
+          ],
           const SizedBox(height: 18),
           if (item.overview.isNotEmpty)
             Text(item.overview, style: AppText.body(size: 12.5, height: 1.6)),
@@ -291,9 +449,11 @@ class _DetailScreenState extends State<DetailScreen> {
                                 fit: BoxFit.cover,
                                 memCacheWidth: 140,
                                 placeholder: (_, __) => const ColoredBox(
-                                    color: AppColors.shimmerBase),
+                                  color: AppColors.shimmerBase,
+                                ),
                                 errorWidget: (_, __, ___) => const ColoredBox(
-                                    color: AppColors.shimmerBase),
+                                  color: AppColors.shimmerBase,
+                                ),
                               ),
                       ),
                     ),
@@ -304,7 +464,10 @@ class _DetailScreenState extends State<DetailScreen> {
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.body(
-                          size: 9, height: 1.3, color: AppColors.white),
+                        size: 9,
+                        height: 1.3,
+                        color: AppColors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -323,8 +486,10 @@ class _DetailScreenState extends State<DetailScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-          child: Text('Similar Titles',
-              style: AppText.heading(size: 16, weight: 600)),
+          child: Text(
+            'Similar Titles',
+            style: AppText.heading(size: 16, weight: 600),
+          ),
         ),
         SizedBox(
           height: Layout.cardHeight(MediaQuery.sizeOf(context).width),
@@ -373,8 +538,9 @@ class _PlayButtonState extends State<_PlayButton> {
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {
-        ActivateIntent:
-            CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed()),
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => widget.onPressed(),
+        ),
       },
       child: GestureDetector(
         onTap: widget.onPressed,
@@ -395,11 +561,14 @@ class _PlayButtonState extends State<_PlayButton> {
                 width: 2,
               ),
             ),
-            child: Text(widget.label,
-                style: AppText.body(
-                    size: 14,
-                    weight: 700,
-                    color: filled ? AppColors.black : AppColors.white)),
+            child: Text(
+              widget.label,
+              style: AppText.body(
+                size: 14,
+                weight: 700,
+                color: filled ? AppColors.black : AppColors.white,
+              ),
+            ),
           ),
         ),
       ),
@@ -407,7 +576,9 @@ class _PlayButtonState extends State<_PlayButton> {
   }
 }
 
-/// Audio track selector.
+/// Subtitle language selector. It began as an AUDIO picker sending lang=,
+/// which vidsrc ignores; ds_lang is the only language it takes, and that sets
+/// subtitles. Labelled for what it does.
 ///
 /// ## What this can and cannot promise
 ///
@@ -431,9 +602,8 @@ class _AudioPicker extends StatelessWidget {
   const _AudioPicker({required this.selected, required this.onChanged});
 
   static const List<(String code, String label)> _options = [
-    ('hi', 'हिन्दी'),
-    ('ur', 'اردو'),
     ('en', 'English'),
+    ('hi', 'हिन्दी'),
   ];
 
   @override
@@ -442,13 +612,15 @@ class _AudioPicker extends StatelessWidget {
     // Shown even when the template cannot use it, with the reason. Hiding it
     // would be the same trap the season picker had: a feature that is present
     // but silently inert, and no way to tell from the screen why.
-    final usable = (s.sourceTemplate + s.tvTemplate).contains('{lang}');
+    final usable = (s.sourceTemplate + s.tvTemplate).contains('ds_lang={lang}');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('AUDIO',
-            style: AppText.body(size: 9, weight: 700, letterSpacing: 1.6)),
+        Text(
+          'SUBTITLES',
+          style: AppText.body(size: 9, weight: 700, letterSpacing: 1.6),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -464,9 +636,9 @@ class _AudioPicker extends StatelessWidget {
         if (!usable) ...[
           const SizedBox(height: 8),
           Text(
-            'Your source template has no {lang} in it, so this does nothing '
-            'yet. Add it in Settings → Playback — e.g. …/{type}/{id}?lang={lang} '
-            '— and the source will be asked for that audio track.',
+            'Your source template has no ds_lang={lang}, so this does nothing. '
+            'Settings → Playback — e.g. …/{type}/{id}?ds_lang={lang}. '
+            '(An old lang={lang} is ignored by vidsrc.)',
             style: AppText.body(size: 10.5, height: 1.5, color: Colors.amber),
           ),
         ],
@@ -499,8 +671,9 @@ class _LangChipState extends State<_LangChip> {
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {
-        ActivateIntent:
-            CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap()),
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => widget.onTap(),
+        ),
       },
       child: GestureDetector(
         onTap: widget.onTap,
@@ -533,6 +706,8 @@ class _LangChipState extends State<_LangChip> {
 /// With no source configured, Play IS the trailer, so there is one button and no
 /// dead end.
 class _PlayRow extends StatelessWidget {
+  /// False for anime, whose play button is Miruro's, above this row.
+  final bool showPlay;
   final bool hasSource;
   final String? trailerKey;
   final MediaItem item;
@@ -540,6 +715,7 @@ class _PlayRow extends StatelessWidget {
   final VoidCallback onTrailer;
 
   const _PlayRow({
+    this.showPlay = true,
     required this.hasSource,
     required this.trailerKey,
     required this.item,
@@ -557,15 +733,19 @@ class _PlayRow extends StatelessWidget {
       children: [
         Row(
           children: [
-            _PlayButton(
-              label: hasSource ? '▶  Play' : '▶  Play  ·  no source',
-              filled: hasSource,
-              onPressed: onPlay,
-            ),
-            if (trailerKey != null) ...[
-              const SizedBox(width: 10),
+            if (showPlay)
               _PlayButton(
-                  label: 'Trailer', filled: false, onPressed: onTrailer),
+                label: hasSource ? '▶  Play' : '▶  Play  ·  no source',
+                filled: hasSource,
+                onPressed: onPlay,
+              ),
+            if (trailerKey != null) ...[
+              if (showPlay) const SizedBox(width: 10),
+              _PlayButton(
+                label: 'Trailer',
+                filled: false,
+                onPressed: onTrailer,
+              ),
             ],
             const SizedBox(width: 10),
             // Rebuilt from the service rather than local state, so the label is
@@ -584,7 +764,7 @@ class _PlayRow extends StatelessWidget {
             ),
           ],
         ),
-        if (!hasSource) ...[
+        if (!hasSource && showPlay) ...[
           const SizedBox(height: 8),
           Text(
             'No stream source set. Settings → Playback, or watch a full film '
@@ -607,6 +787,9 @@ class _SeasonPicker extends StatelessWidget {
   final List<TvSeason> seasons;
   final int season;
   final int episode;
+
+  /// Names and stills for [season], once loaded. Null shows number pills.
+  final List<TvEpisode>? episodes;
   final void Function(int season, int episode) onChanged;
 
   const _SeasonPicker({
@@ -614,12 +797,13 @@ class _SeasonPicker extends StatelessWidget {
     required this.season,
     required this.episode,
     required this.onChanged,
+    this.episodes,
   });
 
   TvSeason get _current => seasons.firstWhere(
-        (s) => s.seasonNumber == season,
-        orElse: () => seasons.first,
-      );
+    (s) => s.seasonNumber == season,
+    orElse: () => seasons.first,
+  );
 
   /// Whether the active TV template can actually express this selection.
   ///
@@ -676,38 +860,117 @@ class _SeasonPicker extends StatelessWidget {
         const SizedBox(height: 18),
         _label('EPISODE  ·  ${_current.episodeCount} total', w),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _current.episodeCount,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => _Pill(
-              label: '${i + 1}',
-              selected: i + 1 == episode,
-              onTap: () => onChanged(season, i + 1),
+        if (episodes case final eps? when eps.isNotEmpty)
+          SizedBox(
+            height: 116,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: eps.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _EpisodeCard(
+                episode: eps[i],
+                selected: eps[i].number == episode,
+                onTap: () => onChanged(season, eps[i].number),
+              ),
+            ),
+          )
+        else
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _current.episodeCount,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _Pill(
+                label: '${i + 1}',
+                selected: i + 1 == episode,
+                onTap: () => onChanged(season, i + 1),
+              ),
             ),
           ),
-        ),
       ],
     );
   }
 
   Widget _label(String text, double w) => Row(
-        children: [
-          Container(width: 16, height: 2, color: AppColors.red),
-          const SizedBox(width: 10),
-          Text(
-            text,
-            style: AppText.body(
-              size: Layout.meta(w) * 0.92,
-              weight: 700,
-              letterSpacing: 2.2,
-              color: AppColors.textSecondary,
+    children: [
+      Container(width: 16, height: 2, color: AppColors.red),
+      const SizedBox(width: 10),
+      Text(
+        text,
+        style: AppText.body(
+          size: Layout.meta(w) * 0.92,
+          weight: 700,
+          letterSpacing: 2.2,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    ],
+  );
+}
+
+/// One episode: its still, number and name. Tapping selects it for Play.
+class _EpisodeCard extends StatelessWidget {
+  final TvEpisode episode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _EpisodeCard({
+    required this.episode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final url = stillUrl(episode.stillPath);
+    return Tappable(
+      onTap: onTap,
+      child: SizedBox(
+        width: 150,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 84,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.shimmerBase,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  color: selected ? AppColors.red : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: url == null
+                  ? null
+                  : CachedNetworkImage(
+                      imageUrl: url,
+                      width: 150,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 300,
+                      errorWidget: (_, __, ___) => const SizedBox(),
+                    ),
             ),
-          ),
-        ],
-      );
+            const SizedBox(height: 6),
+            Text(
+              '${episode.number}. ${episode.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body(
+                size: 10.5,
+                weight: selected ? 700 : 500,
+                color: selected ? AppColors.white : AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Pill extends StatefulWidget {
@@ -737,8 +1000,9 @@ class _PillState extends State<_Pill> {
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       onShowHoverHighlight: (v) => setState(() => _focused = v),
       actions: {
-        ActivateIntent:
-            CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap()),
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => widget.onTap(),
+        ),
       },
       child: GestureDetector(
         onTap: widget.onTap,
@@ -754,8 +1018,8 @@ class _PillState extends State<_Pill> {
               color: _focused
                   ? AppColors.white
                   : (selected
-                      ? AppColors.red
-                      : AppColors.white.withValues(alpha: 0.24)),
+                        ? AppColors.red
+                        : AppColors.white.withValues(alpha: 0.24)),
               width: 2,
             ),
           ),

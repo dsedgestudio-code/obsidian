@@ -86,6 +86,11 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
               _scheduleHide();
             },
             onWebResourceError: (e) {
+              // Only a failed PAGE is fatal. The host page claims the origin
+              // https://localhost, so the WebView asks it for a favicon,
+              // nothing is listening, and that refused sub-request used to
+              // replace a working player with "Couldn't load videos".
+              if (e.isForMainFrame != true) return;
               if (mounted) {
                 setState(() {
                   _loading = false;
@@ -239,7 +244,10 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
                 YtErrorState(message: _error!, onRetry: _start),
               // Shimmer, not a spinner — the wait reads as the video arriving.
               if (_loading && _error == null) const _PlayerLoading(),
-              if (_chromeVisible && _error == null) _chrome(s),
+              // The back button never hides. A tap lands on the WebView, not
+              // on this GestureDetector, so on a touch screen nothing could
+              // bring a hidden bar back and there was no way out.
+              if (_error == null) _chrome(s),
             ],
           ),
         ),
@@ -270,13 +278,16 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
                     icon: Icons.arrow_back,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
+                  // Only the title fades: it sits on top of the embed's own.
                   Expanded(
-                    child: Text(
-                      widget.video.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: YtText.title(s).copyWith(fontSize: 15 * s),
-                    ),
+                    child: _chromeVisible
+                        ? Text(
+                            widget.video.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: YtText.title(s).copyWith(fontSize: 15 * s),
+                          )
+                        : const SizedBox(),
                   ),
                   SizedBox(width: 12 * s),
                 ],

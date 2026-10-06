@@ -6,6 +6,7 @@ import '../../widgets/content_row.dart';
 import '../../widgets/top_bar.dart';
 import 'row_list_screen.dart';
 import 'row_specs.dart';
+import 'genre_screen.dart';
 import 'my_list_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
@@ -50,7 +51,8 @@ class _MoviesShellState extends State<MoviesShell> {
       }
     }
     return switch (_tab) {
-      0 => const RowListScreen(rows: homeRows, heroSource: trendingAll),
+      0 => const RowListScreen(
+          rows: homeRows, heroSource: trendingAll, header: GenreChipBar()),
       1 => const RowListScreen(rows: seriesRows),
       2 => const RowListScreen(rows: movieRows),
       _myListTab => const MyListScreen(),

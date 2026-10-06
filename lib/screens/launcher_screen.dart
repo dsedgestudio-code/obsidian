@@ -8,8 +8,6 @@ import '../constants/yt_theme.dart';
 import '../models/media_item.dart';
 import '../services/archive_service.dart';
 import '../services/tmdb_service.dart';
-import '../models/yt_video.dart';
-import '../services/yt_repository.dart';
 import '../widgets/marquee_item.dart';
 import '../widgets/section_splash.dart';
 import 'archive/archive_screen.dart';
@@ -17,7 +15,7 @@ import 'archive/my_media_screen.dart';
 import 'movies/diagnostics_screen.dart';
 import 'movies/movies_shell.dart';
 import 'movies/row_specs.dart';
-import 'youtube/youtube_home_screen.dart';
+import 'youtube/youtube_web_screen.dart';
 
 /// The launcher, as a marquee rather than a grid of four squares.
 ///
@@ -57,10 +55,7 @@ class _LauncherScreenState extends State<LauncherScreen>
         tagline: 'EVERYTHING WORTH WATCHING',
         accent: YtColors.accent,
         icon: Icons.play_circle_fill_rounded,
-        warmup: YtRepository.instance
-            .trending()
-            .catchError((_) => <YtVideo>[]),
-        destination: const YoutubeHomeScreen(),
+        destination: const YoutubeWebScreen(),
       ));
 
   void _openMovies() => _push(SectionSplash(

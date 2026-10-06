@@ -39,7 +39,7 @@ class SettingsService extends ChangeNotifier {
     _sourceTemplate = _prefs?.getString(_kSourceTemplate) ?? '';
     _tvTemplate = _prefs?.getString(_kTvTemplate) ?? '';
 
-    _audioLang = _prefs?.getString(_kAudioLang) ?? 'hi';
+    _audioLang = _prefs?.getString(_kAudioLang) ?? 'en';
     notifyListeners();
   }
 
@@ -72,8 +72,11 @@ class SettingsService extends ChangeNotifier {
   ///   {title}    the title text, URL-encoded
   ///   {season}   season number, 1 when unknown
   ///   {episode}  episode number, 1 when unknown
-  String get sourceTemplate =>
-      _sourceTemplate.isNotEmpty ? _sourceTemplate : defaultSourceTemplate;
+  ///
+  /// HARDCODED since 2026-09-25: a template typed into Settings by mistake
+  /// silently broke playback, so stored values are now ignored and the
+  /// Settings rows are gone. Change the constant in api_constants.dart.
+  String get sourceTemplate => defaultSourceTemplate;
 
   /// True when the template came from the compiled-in constant rather than
   /// from Settings, so the UI can say which one is in play.
@@ -97,7 +100,7 @@ class SettingsService extends ChangeNotifier {
   /// do NOT: a movie takes an id, a series takes id/season/episode as extra
   /// path segments, and one string cannot be both.
   String get tvTemplate {
-    if (_tvTemplate.isNotEmpty) return _tvTemplate;
+    // Hardcoded — see [sourceTemplate].
     if (defaultTvSourceTemplate.trim().isNotEmpty) {
       return defaultTvSourceTemplate;
     }
@@ -120,8 +123,14 @@ class SettingsService extends ChangeNotifier {
     int season = 1,
     int episode = 1,
     String? lang,
+    int source = 0,
   }) {
-    final t = (type == 'tv' ? tvTemplate : sourceTemplate).trim();
+    // 0 is vidsrc; 1.. index [backupSources].
+    final t = source == 0
+        ? (type == 'tv' ? tvTemplate : sourceTemplate).trim()
+        : (type == 'tv'
+              ? backupSources[source - 1].$3
+              : backupSources[source - 1].$2);
     if (t.isEmpty) return null;
     return t
         .replaceAll('{id}', '$id')
@@ -139,7 +148,7 @@ class SettingsService extends ChangeNotifier {
 
   /// ISO 639-1, lower case. Substituted into a source template as {lang}.
   /// 'hi' Hindi, 'ur' Urdu, 'en' English.
-  String _audioLang = 'hi';
+  String _audioLang = 'en';
   String get preferredAudioLanguage => _audioLang;
 
   Future<void> setPreferredAudioLanguage(String v) async {

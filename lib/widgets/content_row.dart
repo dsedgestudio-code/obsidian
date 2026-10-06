@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tappable.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
@@ -33,11 +34,15 @@ class ContentRow extends StatefulWidget {
   /// the very first press of the D-pad has somewhere to go.
   final bool autofocusFirst;
 
+  /// Tapping the header opens the full catalogue. Null = plain header.
+  final VoidCallback? onSeeAll;
+
   const ContentRow({
     super.key,
     required this.spec,
     required this.onSelect,
     this.autofocusFirst = false,
+    this.onSeeAll,
   });
 
   @override
@@ -55,8 +60,10 @@ class _ContentRowState extends State<ContentRow> {
     super.initState();
     // Fires once for the life of this widget. The service caches by path, so
     // even a rebuilt row hits the map rather than the network.
-    _future = TmdbService.instance
-        .list(widget.spec.path, fallbackType: widget.spec.fallbackType);
+    _future = TmdbService.instance.list(
+      widget.spec.path,
+      fallbackType: widget.spec.fallbackType,
+    );
     _scroll.addListener(_updateArrows);
   }
 
@@ -103,26 +110,40 @@ class _ContentRowState extends State<ContentRow> {
         // A row header is a chapter mark, not a caption. Playfair at real size
         // with a red rule leading into it — the same device the launcher and
         // splash use, so the whole app speaks one language.
-        Padding(
-          padding: EdgeInsets.fromLTRB(gutter, Layout.sectionGap(w), gutter, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(width: 22, height: 2, color: AppColors.red),
-              const SizedBox(width: 14),
-              Flexible(
-                child: Text(
-                  widget.spec.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.heading(
-                    size: Layout.sectionLabel(w),
-                    weight: 500,
-                    letterSpacing: 0.8,
+        Tappable(
+          onTap: widget.onSeeAll,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              Layout.sectionGap(w),
+              gutter,
+              14,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(width: 22, height: 2, color: AppColors.red),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Text(
+                    widget.spec.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.heading(
+                      size: Layout.sectionLabel(w),
+                      weight: 500,
+                      letterSpacing: 0.8,
+                    ),
                   ),
                 ),
-              ),
-            ],
+                if (widget.onSeeAll != null)
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary,
+                    size: 24,
+                  ),
+              ],
+            ),
           ),
         ),
         SizedBox(
@@ -158,8 +179,9 @@ class _ContentRowState extends State<ContentRow> {
               // Arrows appear only once there is somewhere to scroll to, and
               // are pure affordance — the D-pad still drives focus directly, so
               // nothing here is required to use the row on a remote.
-              WidgetsBinding.instance
-                  .addPostFrameCallback((_) => _updateArrows());
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _updateArrows(),
+              );
               return Stack(
                 children: [
                   ListView.separated(
@@ -175,15 +197,9 @@ class _ContentRowState extends State<ContentRow> {
                     ),
                   ),
                   if (_canLeft)
-                    _ScrollArrow(
-                      left: true,
-                      onTap: () => _page(-1),
-                    ),
+                    _ScrollArrow(left: true, onTap: () => _page(-1)),
                   if (_canRight)
-                    _ScrollArrow(
-                      left: false,
-                      onTap: () => _page(1),
-                    ),
+                    _ScrollArrow(left: false, onTap: () => _page(1)),
                 ],
               );
             },
@@ -251,9 +267,7 @@ class _ScrollArrowState extends State<_ScrollArrow> {
                 begin: widget.left
                     ? Alignment.centerLeft
                     : Alignment.centerRight,
-                end: widget.left
-                    ? Alignment.centerRight
-                    : Alignment.centerLeft,
+                end: widget.left ? Alignment.centerRight : Alignment.centerLeft,
                 colors: [
                   AppColors.black.withValues(alpha: _hover ? 0.92 : 0.75),
                   AppColors.black.withValues(alpha: 0.0),

@@ -11,7 +11,10 @@ import 'youtube_home_screen.dart';
 import 'youtube_player_screen.dart';
 
 class YoutubeSearchScreen extends StatefulWidget {
-  const YoutubeSearchScreen({super.key});
+  /// Run this search on open — Movies uses it for titles no source carries.
+  final String? initialQuery;
+
+  const YoutubeSearchScreen({super.key, this.initialQuery});
 
   @override
   State<YoutubeSearchScreen> createState() => _YoutubeSearchScreenState();
@@ -30,6 +33,13 @@ class _YoutubeSearchScreenState extends State<YoutubeSearchScreen> {
   Timer? _debounce;
   Future<List<YtVideo>>? _results;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialQuery;
+    if (q != null) _runNow(q);
+  }
 
   @override
   void dispose() {

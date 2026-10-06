@@ -7,6 +7,7 @@ import '../../services/tmdb_service.dart';
 import '../../widgets/content_row.dart';
 import '../../widgets/hero_banner.dart';
 import 'detail_screen.dart';
+import 'genre_screen.dart';
 
 /// Home, Series and Movies are the same screen with different row lists and a
 /// hero on one of them. Three near-identical files would be the same file three
@@ -15,7 +16,15 @@ class RowListScreen extends StatelessWidget {
   final List<RowSpec> rows;
   final RowSpec? heroSource;
 
-  const RowListScreen({super.key, required this.rows, this.heroSource});
+  /// Sits under the hero (or at the top without one). Home's genre chips.
+  final Widget? header;
+
+  const RowListScreen({
+    super.key,
+    required this.rows,
+    this.heroSource,
+    this.header,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +37,15 @@ class RowListScreen extends StatelessWidget {
     return ListView.builder(
       cacheExtent: lookahead,
       padding: const EdgeInsets.only(bottom: 24),
-      itemCount: rows.length + (heroSource != null ? 1 : 0),
+      itemCount:
+          rows.length + (heroSource != null ? 1 : 0) + (header != null ? 1 : 0),
       itemBuilder: (context, i) {
         if (heroSource != null) {
           if (i == 0) return _Hero(spec: heroSource!);
+          i -= 1;
+        }
+        if (header != null) {
+          if (i == 0) return header!;
           i -= 1;
         }
         return ContentRow(
@@ -40,6 +54,12 @@ class RowListScreen extends StatelessWidget {
           // so the first row must not fight it for the same first frame.
           autofocusFirst: i == 0 && heroSource == null,
           onSelect: (item) => _openDetail(context, item),
+          onSeeAll: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  GenreScreen(title: rows[i].label, tabs: [rows[i]]),
+            ),
+          ),
         );
       },
     );
@@ -53,8 +73,10 @@ void _openDetail(BuildContext context, MediaItem item) {
       reverseTransitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (_, __, ___) => DetailScreen(item: item),
       transitionsBuilder: (_, anim, __, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+        position: Tween(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
         child: child,
       ),
     ),
@@ -80,8 +102,10 @@ class _HeroState extends State<_Hero> {
   @override
   void initState() {
     super.initState();
-    _future = TmdbService.instance
-        .list(widget.spec.path, fallbackType: widget.spec.fallbackType);
+    _future = TmdbService.instance.list(
+      widget.spec.path,
+      fallbackType: widget.spec.fallbackType,
+    );
   }
 
   @override
@@ -97,7 +121,10 @@ class _HeroState extends State<_Hero> {
           );
         }
         if (snap.hasError) {
-          return SizedBox(height: height, child: _HeroError(error: '${snap.error}'));
+          return SizedBox(
+            height: height,
+            child: _HeroError(error: '${snap.error}'),
+          );
         }
         return HeroBanner(
           items: snap.data ?? const [],
@@ -123,8 +150,11 @@ class _HeroError extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.wifi_off_rounded,
-                  color: AppColors.textSecondary, size: 30),
+              const Icon(
+                Icons.wifi_off_rounded,
+                color: AppColors.textSecondary,
+                size: 30,
+              ),
               const SizedBox(height: 10),
               Text(
                 error,
@@ -138,4 +168,3 @@ class _HeroError extends StatelessWidget {
     );
   }
 }
-

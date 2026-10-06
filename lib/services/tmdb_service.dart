@@ -124,6 +124,48 @@ class TmdbService {
     return _detailCache[key] = MediaDetail.fromJson(json, type);
   }
 
+  final Map<String, List<TvEpisode>> _episodeCache = {};
+
+  /// Names and stills for one season. One call per season opened, cached.
+  Future<List<TvEpisode>> episodes(int tvId, int season) async {
+    final key = '$tvId/$season';
+    final cached = _episodeCache[key];
+    if (cached != null) return cached;
+    final json = await _json(_uri('/tv/$tvId/season/$season'));
+    return _episodeCache[key] = ((json['episodes'] ?? const []) as List)
+        .map((e) => TvEpisode.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  final Map<String, bool> _vidsrcCache = {};
+
+  /// Whether vidsrc has a copy. Null means "could not tell" — only its own
+  /// explicit 404 counts as missing, so a network blip never hides Play.
+  Future<bool?> vidsrcHas(
+    int id,
+    String type, {
+    int season = 1,
+    int episode = 1,
+  }) async {
+    final key = type == 'tv' ? 'tv/$id/$season/$episode' : 'movie/$id';
+    final cached = _vidsrcCache[key];
+    if (cached != null) return cached;
+    try {
+      final res = await http
+          .get(Uri.https(vidsrcDataHost, '/api.php', {
+            'type': type,
+            'tmdb': '$id',
+            if (type == 'tv') 'season': '$season',
+            if (type == 'tv') 'episode': '$episode',
+          }))
+          .timeout(const Duration(seconds: 8));
+      final code = '${(jsonDecode(res.body) as Map)['status_code']}';
+      if (code == '200') return _vidsrcCache[key] = true;
+      if (code == '404') return _vidsrcCache[key] = false;
+    } catch (_) {}
+    return null;
+  }
+
   /// Search is cached per query string, so backspacing and retyping a query the
   /// user already ran this session costs nothing. The 500ms debounce upstream
   /// stops the typing burst; this stops the backtrack.

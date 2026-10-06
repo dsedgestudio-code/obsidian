@@ -42,7 +42,14 @@ const String tmdbBasePath = '/3';
 /// Placeholders: {id}  {type}  {title}  {season}  {episode}
 ///   e.g.  https://your-source.com/embed/{type}/{id}
 /// ============================================================
-const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}?lang={lang}';
+/// {lang} rides in ds_lang, which on vidsrc is the default SUBTITLE language
+/// (their API docs) — vidsrc has no parameter for a dubbed audio track. The
+/// old `lang=` was ignored outright, which is why the picker did nothing.
+///
+/// Movies carry NO query string: vidsrc.to drops the id from a movie link
+/// that has one (the inner frame becomes /embed/movie//, "This media is
+/// unavailable"). Series links keep theirs. Checked live 2026-10-05.
+const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}';
 
 /// ============================================================
 /// MERLIN: SEPARATE TV TEMPLATE
@@ -58,7 +65,25 @@ const String defaultSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}?lang={
 ///
 /// Placeholders: {id}  {type}  {title}  {season}  {episode}
 /// ============================================================
-const String defaultTvSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}/{season}/{episode}?lang={lang}';
+const String defaultTvSourceTemplate = 'https://vidsrc.to/embed/{type}/{id}/{season}/{episode}?ds_lang={lang}';
+
+/// Anime plays on Miruro, not the source template. Its watch URLs use AniList
+/// ids rather than TMDB ids, so the way in is its search page by title.
+/// Checked live: www. serves the results directly, the bare domain 302s to it.
+///
+/// dubLanguage=English is Miruro's own search filter (read from the URL in its
+/// bundle, matched against each title's dubLanguages): results are only titles
+/// WITH an English dub. Playing dubbed still needs Miruro's Settings → Default
+/// Language → Dubbing, set once; the WebView keeps it.
+const String animeSearchTemplate =
+    'https://www.miruro.to/search?query={title}&dubLanguage=English';
+
+/// Miruro's own mirror list (its hreflang alternates). Allowed as main-frame
+/// hosts so a redirect to a mirror is not mistaken for an ad by the fence.
+const List<String> animeHosts = [
+  'miruro.to', 'miruro.tv', 'miruro.bz', 'miruro.ru', 'miruro.cx',
+  'miruro.com', // named in its footer
+];
 
 /// Image sizes are deliberately NOT 'original'.
 ///
@@ -74,3 +99,29 @@ const String imgProfile = 'https://image.tmdb.org/t/p/w185';
 String? posterUrl(String? path) => path == null ? null : '$imgPoster$path';
 String? backdropUrl(String? path) => path == null ? null : '$imgBackdrop$path';
 String? profileUrl(String? path) => path == null ? null : '$imgProfile$path';
+
+/// Episode stills are 16:9, so the backdrop size fits them.
+String? stillUrl(String? path) => path == null ? null : '$imgBackdrop$path';
+
+/// Backup embed sources, offered by the player's Source switch after vidsrc
+/// and used automatically when vidsrc does not have a title.
+/// (label, movie template, series template, extra main-frame hosts — a
+/// source that redirects to a sister domain needs it allowed past the fence).
+/// All three answered on 2026-10-05.
+const List<(String, String, String, List<String>)> backupSources = [
+  (
+    'VidLink',
+    'https://vidlink.pro/movie/{id}',
+    'https://vidlink.pro/tv/{id}/{season}/{episode}',
+    [],
+  ),
+  (
+    'VidFast',
+    'https://vidfast.pro/movie/{id}',
+    'https://vidfast.pro/tv/{id}/{season}/{episode}',
+    ['vidfast.vc'],
+  ),
+];
+
+/// vidsrc's own catalogue lookup: {"status_code":404} when it has no copy.
+const String vidsrcDataHost = 'data.vidsrc.sh';

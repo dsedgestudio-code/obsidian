@@ -17,6 +17,28 @@ const popularMovies =
 const popularSeries =
     RowSpec('Popular Series', '/tv/popular', fallbackType: 'tv');
 
+/// Anime = genre 16 + Japan. There is no "Trending Anime": /trending ignores
+/// with_genres and with_origin_country, so that row returned American Horror
+/// Story (checked live). Top Rated takes its slot.
+const popularAnime = RowSpec('Popular Anime',
+    '/discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc',
+    fallbackType: 'tv');
+const topRatedAnime = RowSpec('Top Rated Anime',
+    '/discover/tv?with_genres=16&with_origin_country=JP&sort_by=vote_average.desc&vote_count.gte=200',
+    fallbackType: 'tv');
+const animeMovies = RowSpec('Anime Movies',
+    '/discover/movie?with_genres=16&with_origin_country=JP&sort_by=popularity.desc',
+    fallbackType: 'movie');
+
+/// World cinema. Sorted by vote count, not popularity: popularity surfaces
+/// this month's releases, and these rows are for the films people know.
+const russianMovies = RowSpec('Russian Movies',
+    '/discover/movie?with_original_language=ru&sort_by=vote_count.desc',
+    fallbackType: 'movie');
+const frenchMovies = RowSpec('French Movies',
+    '/discover/movie?with_original_language=fr&sort_by=vote_count.desc',
+    fallbackType: 'movie');
+
 /// Home. Originals sits at position 2 deliberately — it is the row that makes
 /// the app look like it has a real catalogue, and it is above the fold.
 const List<RowSpec> homeRows = [
@@ -32,6 +54,11 @@ const List<RowSpec> homeRows = [
       fallbackType: 'tv'),
   RowSpec('Action & Adventure',
       '/discover/tv?with_genres=10759', fallbackType: 'tv'),
+  popularAnime,
+  topRatedAnime,
+  animeMovies,
+  russianMovies,
+  frenchMovies,
 ];
 
 /// Series tab. The first two rows are already in the cache from Home, so opening
@@ -94,6 +121,8 @@ const List<RowSpec> movieRows = [
   RowSpec('Hindi Movies',
       '/discover/movie?with_original_language=hi&sort_by=popularity.desc',
       fallbackType: 'movie'),
+  russianMovies,
+  frenchMovies,
   RowSpec('Action', '/discover/movie?with_genres=28', fallbackType: 'movie'),
   RowSpec('Horror', '/discover/movie?with_genres=27', fallbackType: 'movie'),
   RowSpec('Sci-Fi', '/discover/movie?with_genres=878', fallbackType: 'movie'),

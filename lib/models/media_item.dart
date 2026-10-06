@@ -10,7 +10,16 @@ class MediaItem {
   final double rating;
   final String mediaType; // 'movie' | 'tv'
   final String? year;
+
+  /// Full release / first-air date, for the "in cinemas" note.
+  final DateTime? releaseDate;
   final List<int> genreIds;
+
+  /// ISO 639-1 / 3166-1. Only used to recognise anime: TMDB's movie LIST
+  /// results carry original_language but not origin_country, so JP alone
+  /// would miss every anime film that came from a row or a search.
+  final String? originalLanguage;
+  final List<String> originCountry;
 
   const MediaItem({
     required this.id,
@@ -22,6 +31,9 @@ class MediaItem {
     required this.mediaType,
     required this.year,
     required this.genreIds,
+    this.releaseDate,
+    this.originalLanguage,
+    this.originCountry = const [],
   });
 
   /// [fallbackType] is used when the endpoint is single-type (/movie/popular has
@@ -39,11 +51,25 @@ class MediaItem {
       rating: ((j['vote_average'] ?? 0) as num).toDouble(),
       mediaType: type,
       year: (date != null && date.length >= 4) ? date.substring(0, 4) : null,
-      genreIds: ((j['genre_ids'] ?? const []) as List).cast<int>(),
+      releaseDate: date == null ? null : DateTime.tryParse(date),
+      // Lists send genre_ids; the detail response sends genres [{id, name}]
+      // instead, so without the fallback every detail item had no genres.
+      genreIds: j['genre_ids'] != null
+          ? (j['genre_ids'] as List).cast<int>()
+          : ((j['genres'] ?? const []) as List)
+              .map((g) => (g as Map)['id'] as int)
+              .toList(),
+      originalLanguage: j['original_language'] as String?,
+      originCountry: ((j['origin_country'] ?? const []) as List).cast<String>(),
     );
   }
 
   bool get isTv => mediaType == 'tv';
+
+  /// Japanese animation. Routes to Miruro instead of the source template.
+  bool get isAnime =>
+      genreIds.contains(16) &&
+      (originCountry.contains('JP') || originalLanguage == 'ja');
 }
 
 class CastMember {
@@ -81,6 +107,9 @@ class MediaDetail {
   /// stream source is configured.
   final String? trailerKey;
 
+  /// TV only: number_of_episodes, across all seasons.
+  final int? episodeCount;
+
   const MediaDetail({
     required this.item,
     required this.runtimeMinutes,
@@ -89,6 +118,7 @@ class MediaDetail {
     required this.similar,
     required this.trailerKey,
     this.seasons = const [],
+    this.episodeCount,
   });
 
   /// Prefer an official Trailer, then any Trailer, then a Teaser. YouTube only —
@@ -141,8 +171,24 @@ class MediaDetail {
           .toList(),
       trailerKey: _pickTrailer(j['videos'] as Map<String, dynamic>?),
       seasons: TvSeason.parseList(j['seasons']),
+      episodeCount: (j['number_of_episodes'] as num?)?.toInt(),
     );
   }
+}
+
+/// One episode, from /tv/{id}/season/{n}.
+class TvEpisode {
+  final int number;
+  final String name;
+  final String? stillPath;
+
+  const TvEpisode({required this.number, required this.name, this.stillPath});
+
+  factory TvEpisode.fromJson(Map<String, dynamic> j) => TvEpisode(
+        number: (j['episode_number'] as num).toInt(),
+        name: (j['name'] ?? '') as String,
+        stillPath: j['still_path'] as String?,
+      );
 }
 
 /// One season of a series.

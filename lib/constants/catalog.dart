@@ -19,6 +19,17 @@ const Map<String, int> tvGenres = {
   'War & Politics': 10768, 'Western': 37,
 };
 
+/// Chips on Home, each opening that genre's full catalogue.
+/// (label, movie genre id, tv genre id). TV numbers several genres differently
+/// and has no Horror or Romance at all — null there hides the TV toggle.
+const List<(String, int, int?)> browseGenres = [
+  ('Action', 28, 10759), ('Adventure', 12, 10759), ('Animation', 16, 16),
+  ('Comedy', 35, 35), ('Crime', 80, 80), ('Documentary', 99, 99),
+  ('Drama', 18, 18), ('Fantasy', 14, 10765), ('Horror', 27, null),
+  ('Mystery', 9648, 9648), ('Romance', 10749, null), ('Sci-Fi', 878, 10765),
+  ('Thriller', 53, 9648),
+];
+
 /// TV has no Thriller genre — 53 is movie-only. Mystery is the closest TV analogue.
 const int tvThrillerish = 9648;
 
