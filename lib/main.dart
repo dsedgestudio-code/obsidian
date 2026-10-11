@@ -31,8 +31,9 @@ Future<void> main() async {
   // included. 40MB still holds several screens' worth of w342 posters.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
 
-  // Full screen, no status or navigation bar. Landscape is locked in the
-  // manifest rather than here, so the very first frame is already landscape.
+  // Full screen, no status or navigation bar. Orientation is not locked: the
+  // manifest says fullUser, so the app follows the device and the phone's own
+  // auto-rotate switch. A TV has no sensor and simply stays landscape.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
   // Load persisted keys/region BEFORE first frame, so no screen ever renders a

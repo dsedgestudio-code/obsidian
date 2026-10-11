@@ -119,8 +119,12 @@ class _LauncherScreenState extends State<LauncherScreen>
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width;
     final gutter = Layout.gutter(w);
+    // A phone on its side is wide but not tall, so the outer margins give way
+    // there too, not only when the screen is narrow.
+    final tight = Layout.isCompact(w) || size.height < 420;
 
     final entries = <(String, String, Color, VoidCallback)>[
       ('YouTube', 'BROWSE  ·  SEARCH  ·  WATCH', YtColors.accent, _openYouTube),
@@ -134,39 +138,48 @@ class _LauncherScreenState extends State<LauncherScreen>
       body: Focus(
         onKeyEvent: _onKey,
         child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(height: Layout.isCompact(w) ? 18 : 40),
-                _masthead(w),
-                const Spacer(),
-                FocusTraversalGroup(
-                  policy: OrderedTraversalPolicy(),
+          // Fills the screen when there is room and scrolls when there is not,
+          // so no orientation can push the footer off the bottom edge.
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (var i = 0; i < entries.length; i++)
-                        _stagger(
-                          i,
-                          MarqueeItem(
-                            key: _keys[i],
-                            ordinal: i + 1,
-                            title: entries[i].$1,
-                            description: entries[i].$2,
-                            accent: entries[i].$3,
-                            autofocus: i == 0,
-                            onSelect: entries[i].$4,
-                          ),
+                      SizedBox(height: tight ? 18 : 40),
+                      _masthead(w),
+                      const Spacer(),
+                      FocusTraversalGroup(
+                        policy: OrderedTraversalPolicy(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < entries.length; i++)
+                              _stagger(
+                                i,
+                                MarqueeItem(
+                                  key: _keys[i],
+                                  ordinal: i + 1,
+                                  title: entries[i].$1,
+                                  description: entries[i].$2,
+                                  accent: entries[i].$3,
+                                  autofocus: i == 0,
+                                  onSelect: entries[i].$4,
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
+                      const Spacer(),
+                      _footer(w),
+                      SizedBox(height: tight ? 12 : 26),
                     ],
                   ),
                 ),
-                const Spacer(),
-                _footer(w),
-                SizedBox(height: Layout.isCompact(w) ? 12 : 26),
-              ],
+              ),
             ),
           ),
         ),
@@ -175,31 +188,48 @@ class _LauncherScreenState extends State<LauncherScreen>
   }
 
   Widget _masthead(double w) {
+    final wordmark = Text(
+      'OBSIDIAN',
+      style: AppText.heading(
+        size: Layout.sectionLabel(w),
+        weight: 500,
+        letterSpacing: Layout.isCompact(w) ? 5 : 9,
+      ),
+    );
+    final rule = Expanded(
+      child:
+          Container(height: 1, color: AppColors.white.withValues(alpha: 0.12)),
+    );
+    final tagline = Text(
+      'YOUR WORLD. YOUR SCREEN.',
+      style: AppText.body(
+        size: Layout.meta(w) * 0.86,
+        weight: 600,
+        letterSpacing: 2.6,
+        color: AppColors.textSecondary,
+      ),
+    );
+
+    // Held upright there is no room for wordmark and tagline on one line, so
+    // the tagline drops beneath.
+    if (Layout.isCompact(w)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [wordmark, const SizedBox(width: 18), rule]),
+          const SizedBox(height: 8),
+          tagline,
+        ],
+      );
+    }
+
     return Row(
       children: [
-        Text(
-          'OBSIDIAN',
-          style: AppText.heading(
-            size: Layout.sectionLabel(w),
-            weight: 500,
-            letterSpacing: Layout.isCompact(w) ? 5 : 9,
-          ),
-        ),
+        wordmark,
         const SizedBox(width: 18),
-        Expanded(
-          child: Container(
-              height: 1, color: AppColors.white.withValues(alpha: 0.12)),
-        ),
+        rule,
         const SizedBox(width: 18),
-        Text(
-          'YOUR WORLD. YOUR SCREEN.',
-          style: AppText.body(
-            size: Layout.meta(w) * 0.86,
-            weight: 600,
-            letterSpacing: 2.6,
-            color: AppColors.textSecondary,
-          ),
-        ),
+        tagline,
       ],
     );
   }
@@ -215,15 +245,18 @@ class _LauncherScreenState extends State<LauncherScreen>
       children: [
         Container(width: 26, height: 1, color: AppColors.red),
         const SizedBox(width: 12),
-        Text(
-          'PRESS 1-4 TO JUMP   ·   OK TO OPEN',
-          style: AppText.body(
-            size: Layout.meta(w) * 0.86,
-            weight: 600,
-            letterSpacing: 2.4,
-            color: AppColors.textSecondary,
+        // The remote hint needs a wide screen, and a screen this narrow is a
+        // phone in the hand, where there is no remote to hint at.
+        if (!Layout.isCompact(w))
+          Text(
+            'PRESS 1-4 TO JUMP   ·   OK TO OPEN',
+            style: AppText.body(
+              size: Layout.meta(w) * 0.86,
+              weight: 600,
+              letterSpacing: 2.4,
+              color: AppColors.textSecondary,
+            ),
           ),
-        ),
         const Spacer(),
         _FooterAction(
           icon: Icons.monitor_heart_rounded,

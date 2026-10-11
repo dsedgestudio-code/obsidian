@@ -174,6 +174,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    // The rest of the app follows the device; a film does not. It is held
+    // sideways for as long as this screen is up, and released in dispose.
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     if (kIsWeb || _isPlaceholder) return;
     _start();
   }
@@ -263,6 +269,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void dispose() {
     _noticeTimer?.cancel();
     _backFocus.dispose();
+    // All four is what the manifest's fullUser means, so this hands the
+    // screen back to the device rather than to some third setting.
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     // Tear the WebView down on the way out. Leaving a video page warm behind the
     // UI is the fastest way to get killed by the low-memory killer on this TV.
     _controller?.loadRequest(Uri.parse('about:blank'));

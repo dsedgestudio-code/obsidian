@@ -66,6 +66,12 @@ class _ObsidianPlayerState extends State<ObsidianPlayer> {
   @override
   void initState() {
     super.initState();
+    // The rest of the app follows the device; a film does not. It is held
+    // sideways for as long as this screen is up, and released in dispose.
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     _open();
   }
 
@@ -93,6 +99,9 @@ class _ObsidianPlayerState extends State<ObsidianPlayer> {
   void dispose() {
     _hideTimer?.cancel();
     _controller?.dispose();
+    // All four is what the manifest's fullUser means, so this hands the
+    // screen back to the device rather than to some third setting.
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     // A global audio effect left enabled would keep boosting the TV's other
     // apps after we are gone.
     AudioBoost.release();

@@ -731,7 +731,11 @@ class _PlayRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // A Wrap, not a Row: three buttons do not fit side by side on a phone
+        // held upright, and the last one ran off the edge.
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
             if (showPlay)
               _PlayButton(
@@ -739,15 +743,12 @@ class _PlayRow extends StatelessWidget {
                 filled: hasSource,
                 onPressed: onPlay,
               ),
-            if (trailerKey != null) ...[
-              if (showPlay) const SizedBox(width: 10),
+            if (trailerKey != null)
               _PlayButton(
                 label: 'Trailer',
                 filled: false,
                 onPressed: onTrailer,
               ),
-            ],
-            const SizedBox(width: 10),
             // Rebuilt from the service rather than local state, so the label is
             // right whichever screen the item was last toggled from — the hero
             // banner has the same control.
