@@ -11,7 +11,6 @@ import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
 import '../screens/youtube/youtube_home_screen.dart';
 import '../screens/youtube/youtube_search_screen.dart';
-import 'account.dart';
 
 /// The app's WebView, in a browser.
 ///
@@ -247,11 +246,6 @@ class BrowserWebViewController extends PlatformWebViewController {
       return;
     }
     final (i, f) = film;
-    // Signed in: this goes into the account's watch history.
-    final ep = f.tail.split('/').where((s) => s.isNotEmpty).toList();
-    AccountService.instance.recordWatch(f.type, int.parse(f.id),
-        season: ep.isNotEmpty ? int.tryParse(ep[0]) : null,
-        episode: ep.length > 1 ? int.tryParse(ep[1]) : null);
     final base = i == 0 ? await _vidcore() : null;
     if (_current != url) return; // superseded while resolving
     final target = _urlFor(i, f, vidcoreBase: base);
