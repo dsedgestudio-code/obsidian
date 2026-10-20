@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../services/browser_ua.dart';
 
@@ -250,7 +252,11 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
       ignoring: false,
       child: Column(
         children: [
-          DecoratedBox(
+          // In a browser, clicks on Flutter drawn over the embed go to the
+          // embed; this strip takes them back for the back button.
+          PointerInterceptor(
+            intercepting: kIsWeb,
+            child: DecoratedBox(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -281,6 +287,7 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
                 ],
               ),
             ),
+          ),
           ),
           const Spacer(),
         ],

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
@@ -71,7 +72,29 @@ class _MoviesShellState extends State<MoviesShell> {
         bottom: false,
         child: Column(
           children: [
-            if (showTopBar)
+            // In a browser there is no remote Back key, so the section gets a
+            // visible way back to the launcher on every tab.
+            if (kIsWeb)
+              Row(
+                children: [
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Back',
+                    icon: const Icon(Icons.arrow_back, color: AppColors.white),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  if (showTopBar)
+                    Expanded(
+                      child: TopBar(
+                        selectedProvider: _provider,
+                        onProviderSelected: (p) =>
+                            setState(() => _provider = p),
+                        onSearch: () => setState(() => _tab = _searchTab),
+                      ),
+                    ),
+                ],
+              )
+            else if (showTopBar)
               TopBar(
                 selectedProvider: _provider,
                 onProviderSelected: (p) => setState(() => _provider = p),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/tappable.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../services/browser_ua.dart';
 
@@ -355,7 +356,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
               top: 8,
               left: 8,
               right: 8,
-              child: SafeArea(
+              // In a browser, a click on Flutter drawn over the player frame
+              // goes to the frame, not to these buttons; this takes it back.
+              child: PointerInterceptor(
+                intercepting: kIsWeb,
+                child: SafeArea(
                 child: Row(
                   children: [
                     IconButton(
@@ -416,6 +421,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                   ],
                 ),
+              ),
               ),
             ),
           ],

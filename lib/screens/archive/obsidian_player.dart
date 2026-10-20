@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -185,7 +186,11 @@ class _ObsidianPlayerState extends State<ObsidianPlayer> {
       body: Focus(
         autofocus: true,
         onKeyEvent: _onKey,
-        child: GestureDetector(
+        // In a browser the controls (and the back arrow in them) come back
+        // when the mouse moves, as on any web player; a TV has no mouse.
+        child: MouseRegion(
+          onHover: kIsWeb ? (_) => _wake() : null,
+          child: GestureDetector(
           onTap: _wake,
           child: Stack(
             fit: StackFit.expand,
@@ -216,6 +221,7 @@ class _ObsidianPlayerState extends State<ObsidianPlayer> {
               if (_controlsVisible) _controls(c),
             ],
           ),
+        ),
         ),
       ),
     );

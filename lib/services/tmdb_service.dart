@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../constants/api_constants.dart';
@@ -151,13 +152,19 @@ class TmdbService {
     final cached = _vidsrcCache[key];
     if (cached != null) return cached;
     try {
+      final query = {
+        'type': type,
+        'tmdb': '$id',
+        if (type == 'tv') 'season': '$season',
+        if (type == 'tv') 'episode': '$episode',
+      };
+      // The web build asks through its own server (website/api/vidsrc.js):
+      // from a browser this host was seen to time out, and a failed check
+      // hides the YouTube fallback.
       final res = await http
-          .get(Uri.https(vidsrcDataHost, '/api.php', {
-            'type': type,
-            'tmdb': '$id',
-            if (type == 'tv') 'season': '$season',
-            if (type == 'tv') 'episode': '$episode',
-          }))
+          .get(kIsWeb
+              ? Uri(path: '/api/vidsrc', queryParameters: query)
+              : Uri.https(vidsrcDataHost, '/api.php', query))
           .timeout(const Duration(seconds: 8));
       final code = '${(jsonDecode(res.body) as Map)['status_code']}';
       if (code == '200') return _vidsrcCache[key] = true;

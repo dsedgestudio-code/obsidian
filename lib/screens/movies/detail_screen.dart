@@ -187,17 +187,39 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.black,
-      body: FutureBuilder<MediaDetail>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const DetailSkeleton();
-          }
-          if (snap.hasError) {
-            return _error('${snap.error}');
-          }
-          return _content(snap.data!);
-        },
+      body: Stack(
+        children: [
+          FutureBuilder<MediaDetail>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const DetailSkeleton();
+              }
+              if (snap.hasError) {
+                return _error('${snap.error}');
+              }
+              return _content(snap.data!);
+            },
+          ),
+          // In a browser there is no remote Back key, so the way out stays
+          // on screen while the page scrolls, loads or fails. Android keeps
+          // the arrow on the backdrop.
+          if (kIsWeb)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: SafeArea(
+                child: IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.black.withValues(alpha: 0.6),
+                  ),
+                  tooltip: 'Back',
+                  icon: const Icon(Icons.arrow_back, color: AppColors.white),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -275,14 +297,15 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ),
           ),
-          Positioned(
-            top: 8,
-            left: 8,
-            child: IconButton(
-              icon: const Icon(Icons.arrow_back, color: AppColors.white),
-              onPressed: () => Navigator.of(context).pop(),
+          if (!kIsWeb)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back, color: AppColors.white),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             ),
-          ),
         ],
       ),
     );
