@@ -51,6 +51,17 @@ class MyListService extends ChangeNotifier {
     return added;
   }
 
+  /// Adds saved keys this list does not have yet ("movie/27205"), oldest
+  /// first, keeping everything already here. Used by the browser build to
+  /// merge a signed-in account's list; nothing on Android calls it.
+  Future<void> addKeys(Iterable<String> keys) async {
+    final missing = keys.where((k) => !_ids.contains(k)).toList();
+    if (missing.isEmpty) return;
+    _ids.insertAll(0, missing);
+    await _prefs?.setStringList(_key, _ids);
+    notifyListeners();
+  }
+
   Future<void> clear() async {
     _ids.clear();
     await _prefs?.setStringList(_key, const []);

@@ -8,6 +8,7 @@ import '../constants/yt_theme.dart';
 import '../models/media_item.dart';
 import '../services/archive_service.dart';
 import '../services/tmdb_service.dart';
+import '../services/web_hooks.dart';
 import '../widgets/marquee_item.dart';
 import '../widgets/section_splash.dart';
 import 'archive/archive_screen.dart';
@@ -94,6 +95,9 @@ class _LauncherScreenState extends State<LauncherScreen>
   void _openDiagnostics() => Navigator.of(context)
       .push(slideRoute(const DiagnosticsScreen()));
 
+  void _openAccount() =>
+      Navigator.of(context).push(slideRoute(WebHooks.accountScreen!()));
+
   /// The displayed numerals are real: 1-4 on the remote's keypad jump straight
   /// to a section. That is what earns them a place on screen instead of being
   /// decorative index labels.
@@ -108,6 +112,11 @@ class _LauncherScreenState extends State<LauncherScreen>
     // 0 opens diagnostics, alongside 1-4 for the sections.
     if (event.logicalKey == LogicalKeyboardKey.digit0) {
       _openDiagnostics();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.digit9 &&
+        WebHooks.accountScreen != null) {
+      _openAccount();
       return KeyEventResult.handled;
     }
 
@@ -258,6 +267,16 @@ class _LauncherScreenState extends State<LauncherScreen>
             ),
           ),
         const Spacer(),
+        // Browser build only: the hook is null on Android.
+        if (WebHooks.accountScreen != null) ...[
+          _FooterAction(
+            icon: Icons.account_circle_rounded,
+            label: 'ACCOUNT',
+            shortcut: '9',
+            onPressed: _openAccount,
+          ),
+          const SizedBox(width: 12),
+        ],
         _FooterAction(
           icon: Icons.monitor_heart_rounded,
           label: 'DIAGNOSTICS',

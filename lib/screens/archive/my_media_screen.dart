@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_theme.dart';
+import '../../services/web_hooks.dart';
 import 'obsidian_player.dart';
 
 const Color kMediaBlue = Color(0xFF3B7DD8);
@@ -98,6 +99,7 @@ class _MyMediaScreenState extends State<MyMediaScreen> {
   }
 
   void _play(String path, String name, PlayerSource source) {
+    WebHooks.myMediaPlayed?.call(name); // browser build only; null on Android
     setState(() {
       _recent.removeWhere((r) => r.path == path);
       _recent.insert(0, _Recent(path: path, name: name, source: source));
