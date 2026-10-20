@@ -19,6 +19,7 @@ import '../../widgets/skeleton.dart';
 import '../youtube/youtube_player_screen.dart';
 import '../youtube/youtube_web_screen.dart';
 import 'player_screen.dart';
+import '../../web/open_tab.dart';
 
 /// The whole screen is ONE request.
 ///
@@ -424,6 +425,18 @@ class _DetailScreenState extends State<DetailScreen> {
             onPlay: () => _play(item),
             onTrailer: () => _playTrailer(item, d),
           ),
+          // Browser only: Miruro cannot be shown inside a page, so anime plays
+          // in the app's player and Miruro (for its sub/dub toggle) opens in
+          // its own tab.
+          if (kIsWeb && item.isAnime) ...[
+            const SizedBox(height: 10),
+            _PlayButton(
+              label: 'Open on Miruro (sub/dub)',
+              filled: false,
+              onPressed: () => openInNewTab(animeSearchTemplate.replaceAll(
+                  '{title}', Uri.encodeComponent(item.title))),
+            ),
+          ],
           if (_onVidsrc == false && !_viaMiruro(item)) ...[
             const SizedBox(height: 10),
             Text(

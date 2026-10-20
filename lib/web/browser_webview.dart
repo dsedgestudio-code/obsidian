@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
+import '../constants/app_colors.dart';
+import '../constants/app_theme.dart';
 import '../screens/youtube/youtube_home_screen.dart';
 import '../screens/youtube/youtube_search_screen.dart';
 
@@ -38,46 +43,70 @@ class BrowserWebViewPlatform extends WebViewPlatform {
       BrowserWebViewWidget(params);
 }
 
-/// The app's three film sources, by position, and the ad-free source each
+/// The app's three film sources, by position (Source 1/2/3), and what each
 /// becomes in a browser. vidsrc refuses to play sandboxed and VidLink fails
-/// silently, so neither can be fenced here. Checked 2026-10-19, sandboxed:
-/// no ad servers contacted and no pop-ups on click for any of the three.
-/// VidCore played every title tried but not Link Click; YapGrid played Link
-/// Click too but crashed twice in one headless run; EmbedWave films only.
-const _filmHosts = ['vidsrc.to', 'vidlink.pro', 'vidfast.pro'];
-
-/// Each source's base, and its query: autoplay (a film starts without a second
-/// click), and on VidCore the audio language — the app's EN/HI chips send
-/// ds_lang, which becomes VidCore's `lang`, its dub selector. VidCore also
-/// scales quality to the connection (adaptive HLS) by itself; none of the
-/// three takes a quality parameter. Parameters per each source's docs,
-/// 2026-10-19.
+/// silently, so neither can be fenced here; these three play sandboxed with
+/// no ad servers contacted and no pop-ups on click (checked 2026-10-19).
 ///
-/// Order is by measured time to the first playing frame, sandboxed, 2026-10-19
-/// (Hope / Inception / GoT S1E1 / Jawan): YapGrid 17.1 / 10.3 / 30.4 / 5.0 s,
-/// VidCore 13.2 / 11.9 / 43.3 / 13.1 s. EmbedWave never started without a
-/// click, so it is last. The wait is the source resolving a stream on its own
-/// servers; nothing on this side can shorten it.
-const _adFree = [
-  ('https://yapgrid.com/embed', 'autoplay=1'),
-  ('https://vidcore.org/embed', 'autoplay=true'),
-  ('https://embedwave.cc/embed', 'autoplay=1'),
+/// VidCore is first because it is the only one that tells the page it is
+/// playing: its inner player posts VIDEO_PROGRESS every second, and nothing
+/// when it fails or is down. That is what lets the app move on by itself.
+/// YapGrid (faster on most titles, but silent) is the fallback; EmbedWave,
+/// which never starts without a click, is last.
+///
+/// Query: autoplay, and on VidCore `lang` — the app's EN/HI chips send
+/// ds_lang, which becomes VidCore's audio-language (dub) selector. None of
+/// the three takes a quality parameter; VidCore adapts quality itself.
+const _filmHosts = ['vidsrc.to', 'vidlink.pro', 'vidfast.pro'];
+const _sources = [
+  ('VidCore', '', 'autoplay=true'), // base resolved at run time, see below
+  ('YapGrid', 'https://yapgrid.com/embed', 'autoplay=1'),
+  ('EmbedWave', 'https://embedwave.cc/embed', 'autoplay=1'),
 ];
 
-/// vidsrc.to/embed/tv/1399/1/2, vidlink.pro/movie/27205 and the like, as the
-/// matching ad-free URL. Null for anything that is not a film source.
-String? adFreeFilmUrl(Uri uri) {
+/// How long VidCore gets to start before the app moves on. Measured starts
+/// ran 12–43 s (43 s was a Game of Thrones episode), so less would abandon
+/// films that were about to play.
+const _startDeadline = Duration(seconds: 45);
+
+/// VidCore's real player lives on another host behind vidcore.org's wrapper,
+/// and only the real one posts messages. website/api/vidcore.js reads the
+/// host from the wrapper so a move on their side is followed. Asked once per
+/// visit; null means use the wrapper (it still plays, just without the signal).
+Future<String?>? _vidcoreBase;
+Future<String?> _vidcore() => _vidcoreBase ??= http
+    .get(Uri(path: '/api/vidcore'))
+    .timeout(const Duration(seconds: 6))
+    .then((r) => r.statusCode == 200
+        ? (jsonDecode(r.body) as Map)['base'] as String?
+        : null)
+    .catchError((_) => null);
+
+/// Called at start-up so the lookup is done before anyone presses Play.
+void warmUpFilmSources() => _vidcore();
+
+/// A film or episode, independent of which source plays it.
+class _Film {
+  final String type, id, tail, lang;
+  const _Film(this.type, this.id, this.tail, this.lang);
+}
+
+/// vidsrc.to/embed/tv/1399/1/2, vidlink.pro/movie/27205 and the like: which
+/// source position the app meant, and what to play. Null for anything else.
+(int, _Film)? _parseFilm(Uri uri) {
   final i = _filmHosts.indexWhere((h) => uri.host == h || uri.host.endsWith('.$h'));
   if (i < 0) return null;
   final p = uri.pathSegments.where((s) => s.isNotEmpty && s != 'embed').toList();
   if (p.length < 2 || (p[0] != 'movie' && p[0] != 'tv')) return null;
   final tail = p[0] == 'tv' && p.length >= 4 ? '/${p[2]}/${p[3]}' : '';
-  final (base, query) = _adFree[i];
-  final lang = uri.queryParameters['ds_lang'];
-  final langParam = base.contains('vidcore') && lang != null && lang.isNotEmpty
-      ? '&lang=$lang'
-      : '';
-  return '$base/${p[0]}/${p[1]}$tail?$query$langParam';
+  return (i, _Film(p[0], p[1], tail, uri.queryParameters['ds_lang'] ?? ''));
+}
+
+String _urlFor(int i, _Film f, {String? vidcoreBase}) {
+  final (_, base, query) = _sources[i];
+  final b = i == 0 ? (vidcoreBase ?? 'https://vidcore.org/embed') : base;
+  final lang = i == 0 && f.lang.isNotEmpty ? '&lang=${f.lang}' : '';
+  return '$b/${f.type}/${f.id}${f.tail}?$query$lang';
 }
 
 bool _isYoutubeSite(Uri uri) =>
@@ -135,17 +164,71 @@ class BrowserNavigationDelegate extends PlatformNavigationDelegate {
 }
 
 class BrowserWebViewController extends PlatformWebViewController {
-  BrowserWebViewController(super.params) : super.implementation();
+  BrowserWebViewController(super.params) : super.implementation() {
+    _listenForPlayers();
+  }
 
   final page = ValueNotifier<_Page>(const _Blank());
+
+  /// A line shown over the player when the app switched source by itself.
+  final notice = ValueNotifier<String?>(null);
+
   BrowserNavigationDelegate? _delegate;
   String? _current;
   int _serial = 0;
 
+  /// The VidCore film being watched for a start, and its deadline.
+  _Film? _watching;
+  String? _watchOrigin;
+  Timer? _deadline;
+  Timer? _noticeTimer;
+
+  /// One page-wide listener; messages go to whichever player is watching.
+  static BrowserWebViewController? _active;
+  static bool _listening = false;
+  static void _listenForPlayers() {
+    if (_listening) return;
+    _listening = true;
+    web.window.addEventListener(
+      'message',
+      (web.MessageEvent e) {
+        final c = _active;
+        if (c == null || c._watchOrigin == null || e.origin != c._watchOrigin) return;
+        final data = e.data.dartify();
+        if (data is Map && data['type'] == 'VIDEO_PROGRESS') c._started();
+      }.toJS,
+    );
+  }
+
   void _finished(String url) => _delegate?.onPageFinished?.call(url);
 
-  void _show(String url) {
+  void _stopWatching() {
+    _deadline?.cancel();
+    _watching = null;
+    _watchOrigin = null;
+  }
+
+  void _started() => _stopWatching();
+
+  /// VidCore said nothing in time: it is down or has no copy. Move on to the
+  /// next source without making the viewer find the Source button.
+  void _giveUp() {
+    final film = _watching;
+    _stopWatching();
+    if (film == null) return;
+    _say('Source 1 did not start — switched to Source 2 automatically');
+    page.value = _Frame(_urlFor(1, film), ++_serial, sandboxed: true);
+  }
+
+  void _say(String text) {
+    notice.value = text;
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(const Duration(seconds: 6), () => notice.value = null);
+  }
+
+  Future<void> _show(String url) async {
     _current = url;
+    _stopWatching();
     final uri = Uri.tryParse(url);
     if (uri == null || url == 'about:blank') {
       page.value = const _Blank();
@@ -157,14 +240,26 @@ class BrowserWebViewController extends PlatformWebViewController {
       WidgetsBinding.instance.addPostFrameCallback((_) => _finished(url));
       return;
     }
-    final film = adFreeFilmUrl(uri);
-    page.value = film != null
-        ? _Frame(film, ++_serial, sandboxed: true)
-        : _Frame(url, ++_serial);
+    final film = _parseFilm(uri);
+    if (film == null) {
+      page.value = _Frame(url, ++_serial);
+      return;
+    }
+    final (i, f) = film;
+    final base = i == 0 ? await _vidcore() : null;
+    if (_current != url) return; // superseded while resolving
+    final target = _urlFor(i, f, vidcoreBase: base);
+    if (i == 0 && base != null) {
+      _active = this;
+      _watching = f;
+      _watchOrigin = Uri.parse(base).origin;
+      _deadline = Timer(_startDeadline, _giveUp);
+    }
+    page.value = _Frame(target, ++_serial, sandboxed: true);
   }
 
   @override
-  Future<void> loadRequest(LoadRequestParams params) async =>
+  Future<void> loadRequest(LoadRequestParams params) =>
       _show(params.uri.toString());
 
   /// The YouTube player's host page declares https://localhost as its origin,
@@ -172,6 +267,7 @@ class BrowserWebViewController extends PlatformWebViewController {
   /// frame's real origin is this site, and the embed checks they match.
   @override
   Future<void> loadHtmlString(String html, {String? baseUrl}) async {
+    _stopWatching();
     final origin = web.window.location.origin;
     _current = baseUrl ?? origin;
     page.value = _Frame(_current!, ++_serial,
@@ -180,7 +276,7 @@ class BrowserWebViewController extends PlatformWebViewController {
 
   @override
   Future<void> reload() async {
-    if (_current != null) _show(_current!);
+    if (_current != null) await _show(_current!);
   }
 
   @override
@@ -239,10 +335,48 @@ class BrowserWebViewWidget extends PlatformWebViewWidget {
         _YouTube(:final query) => query == null
             ? const YoutubeHomeScreen()
             : YoutubeSearchScreen(initialQuery: query),
-        _Frame() => _frame(c, page),
+        _Frame() => Stack(
+            fit: StackFit.expand,
+            children: [
+              _frame(c, page),
+              _notice(c),
+            ],
+          ),
       },
     );
   }
+
+  /// Says so when the app switched source by itself, so the change of player
+  /// is not a mystery. Display only; it never takes a click.
+  Widget _notice(BrowserWebViewController c) => ValueListenableBuilder<String?>(
+        valueListenable: c.notice,
+        builder: (context, text, _) => text == null
+            ? const SizedBox.shrink()
+            : Positioned(
+                left: 0,
+                right: 0,
+                // Under the app's top bar: the players keep their own
+                // controls along the bottom.
+                top: 72,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xD9000000),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: AppColors.red.withValues(alpha: 0.55)),
+                      ),
+                      child: Text(text,
+                          style: AppText.body(
+                              size: 12.5, weight: 600, color: AppColors.white)),
+                    ),
+                  ),
+                ),
+              ),
+      );
 
   Widget _frame(BrowserWebViewController c, _Frame f) =>
       HtmlElementView.fromTagName(

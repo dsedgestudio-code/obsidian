@@ -11,5 +11,6 @@ import 'web/browser_webview.dart';
 /// browser does not — see BrowserWebViewPlatform for what it does instead.
 void main() {
   WebViewPlatform.instance = BrowserWebViewPlatform();
+  warmUpFilmSources();
   app.main();
 }
