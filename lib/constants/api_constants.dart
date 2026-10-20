@@ -98,6 +98,11 @@ const String imgProfile = 'https://image.tmdb.org/t/p/w185';
 
 String? posterUrl(String? path) => path == null ? null : '$imgPoster$path';
 String? backdropUrl(String? path) => path == null ? null : '$imgBackdrop$path';
+
+/// The poster at backdrop resolution, for a hero on a phone held upright. A
+/// 16:9 backdrop made to cover a tall box shows only its middle third, blown
+/// up; the poster is already the right shape. w342 would be soft at that size.
+String? tallHeroUrl(String? path) => path == null ? null : '$imgBackdrop$path';
 String? profileUrl(String? path) => path == null ? null : '$imgProfile$path';
 
 /// Episode stills are 16:9, so the backdrop size fits them.

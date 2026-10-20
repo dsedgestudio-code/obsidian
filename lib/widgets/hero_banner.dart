@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 
 import '../constants/api_constants.dart';
@@ -102,7 +104,7 @@ class _HeroBannerState extends State<HeroBanner>
             duration: const Duration(milliseconds: 640),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
-            child: _backdrop(item),
+            child: _backdrop(item, upright: size.height > size.width),
           ),
           // Two scrims, not one. The vertical lift makes the lower third
           // readable; the horizontal one keeps the left column solid so title
@@ -147,15 +149,21 @@ class _HeroBannerState extends State<HeroBanner>
     );
   }
 
-  Widget _backdrop(MediaItem item) {
-    final url = backdropUrl(item.backdropPath) ?? posterUrl(item.posterPath);
+  Widget _backdrop(MediaItem item, {required bool upright}) {
+    final url = upright
+        ? (tallHeroUrl(item.posterPath) ?? backdropUrl(item.backdropPath))
+        : (backdropUrl(item.backdropPath) ?? posterUrl(item.posterPath));
     return SizedBox.expand(
       key: ValueKey(item.id),
       child: url == null
           ? const ColoredBox(color: AppColors.shimmerBase)
           : CachedNetworkImage(
+              imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
               imageUrl: url,
               fit: BoxFit.cover,
+              // Faces sit high on a poster and the title block covers the
+              // bottom, so what little is cropped comes off the bottom.
+              alignment: upright ? Alignment.topCenter : Alignment.center,
               // Hero is the largest image in the app; cap its decode hardest.
               memCacheWidth: 900,
               placeholder: (_, __) => const ColoredBox(color: AppColors.shimmerBase),

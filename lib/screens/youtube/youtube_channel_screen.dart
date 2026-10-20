@@ -1,4 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
+import '../../widgets/web_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
@@ -83,7 +87,11 @@ class _YoutubeChannelScreenState extends State<YoutubeChannelScreen> {
           SizedBox(
             height: 180 * s,
             width: double.infinity,
-            child: CachedNetworkImage(
+            child: kIsWeb
+                ? webImage(ch.bannerUrl,
+                    error: const ColoredBox(color: YtColors.skeletonBase))
+                : CachedNetworkImage(
+              imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
               imageUrl: ch.bannerUrl,
               fit: BoxFit.cover,
               memCacheWidth: 1280,
@@ -194,7 +202,13 @@ class _YoutubeChannelScreenState extends State<YoutubeChannelScreen> {
       );
     }
     return ClipOval(
-      child: CachedNetworkImage(
+      child: kIsWeb
+          ? webImage(ch.avatarUrl,
+              width: size,
+              height: size,
+              error: const ColoredBox(color: YtColors.skeletonBase))
+          : CachedNetworkImage(
+        imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
         imageUrl: ch.avatarUrl,
         width: size,
         height: size,

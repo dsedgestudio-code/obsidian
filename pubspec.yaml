@@ -11,6 +11,9 @@ dependencies:
     sdk: flutter
   http: ^1.2.0
   cached_network_image: ^3.4.0
+  # For ImageRenderMethodForWeb only; read by cached_network_image in a
+  # browser, ignored on Android.
+  cached_network_image_platform_interface: ^4.1.1
   webview_flutter: ^4.10.0
   webview_flutter_android: ^4.12.0
   shimmer: ^3.0.0
@@ -19,6 +22,10 @@ dependencies:
   file_picker: ^12.1.2
   device_info_plus: ^13.2.0
   path_provider: ^2.1.6
+  # Web build only (lib/main_web.dart, lib/web/): the browser stand-in for
+  # the Android WebView.
+  web: ^1.1.0
+  webview_flutter_platform_interface: ^2.14.0
 
 # Deliberately NOT here:
 #   google_fonts  — downloads fonts at runtime. On this TV that means a network

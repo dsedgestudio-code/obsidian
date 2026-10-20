@@ -1,6 +1,10 @@
 import 'dart:async';
+import '../../widgets/web_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
@@ -310,7 +314,12 @@ class _FilmCardState extends State<_FilmCard> {
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: CachedNetworkImage(
+                  child: kIsWeb
+                      ? webImage(widget.film.thumbnail,
+                          error: const Icon(Icons.movie_outlined,
+                              color: AppColors.textSecondary))
+                      : CachedNetworkImage(
+                    imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
                     imageUrl: widget.film.thumbnail,
                     fit: BoxFit.cover,
                     memCacheWidth: 320,

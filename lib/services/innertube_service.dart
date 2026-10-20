@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models/yt_video.dart';
@@ -37,9 +38,13 @@ class InnertubeService {
     String endpoint,
     Map<String, dynamic> body,
   ) async {
+    // A browser may not call youtube.com directly (CORS), so the web build
+    // goes through website/api/innertube.js, which forwards the same request.
     final res = await http
         .post(
-          Uri.parse('$_base/$endpoint?key=$_key'),
+          Uri.parse(kIsWeb
+              ? '/api/innertube?endpoint=$endpoint'
+              : '$_base/$endpoint?key=$_key'),
           headers: const {'Content-Type': 'application/json'},
           body: jsonEncode({..._context, ...body}),
         )

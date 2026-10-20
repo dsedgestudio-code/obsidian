@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 import '../../widgets/tappable.dart';
 
@@ -265,6 +267,7 @@ class PosterTile extends StatelessWidget {
               child: item.posterPath == null
                   ? const ColoredBox(color: AppColors.shimmerBase)
                   : CachedNetworkImage(
+                      imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
                       imageUrl: posterUrl(item.posterPath)!,
                       fit: BoxFit.cover,
                       width: double.infinity,

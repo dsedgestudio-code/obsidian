@@ -1,4 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../widgets/tappable.dart';
 
@@ -65,7 +68,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   void _check() {
     final item = widget.item;
-    if (item.isAnime) return;
+    if (_viaMiruro(item)) return;
     final s = _season, e = _episode;
     TmdbService.instance
         .vidsrcHas(item.id, item.isTv ? 'tv' : 'movie', season: s, episode: e)
@@ -133,6 +136,11 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
   }
+
+  /// Anime plays on Miruro in the app. A browser cannot show Miruro inside a
+  /// page (X-Frame-Options: SAMEORIGIN), so on the web anime takes the normal
+  /// season picker and Play path instead.
+  static bool _viaMiruro(MediaItem item) => item.isAnime && !kIsWeb;
 
   /// Miruro's search for this title, full screen. Miruro has its own sub/dub
   /// toggle, server list and episode picker, so none of ours apply.
@@ -232,7 +240,12 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Widget _backdrop(MediaItem item) {
-    final height = MediaQuery.sizeOf(context).height * 0.42;
+    final size = MediaQuery.sizeOf(context);
+    // Never taller than the backdrop's own 16:9. On a phone held upright 42%
+    // of the height is nearly a square, and covering a square with a wide
+    // picture crops it to a blown-up middle.
+    final height =
+        (size.height * 0.42).clamp(0.0, size.width * 9 / 16).toDouble();
     final url = backdropUrl(item.backdropPath) ?? posterUrl(item.posterPath);
     return SizedBox(
       height: height,
@@ -241,6 +254,7 @@ class _DetailScreenState extends State<DetailScreen> {
         children: [
           if (url != null)
             CachedNetworkImage(
+              imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
               imageUrl: url,
               fit: BoxFit.cover,
               memCacheWidth: 900,
@@ -329,7 +343,7 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           // Series get a picker before the Play button, because Play needs to
           // know which episode it means.
-          if (item.isTv && d.seasons.isNotEmpty && !item.isAnime) ...[
+          if (item.isTv && d.seasons.isNotEmpty && !_viaMiruro(item)) ...[
             const SizedBox(height: 20),
             _SeasonPicker(
               seasons: d.seasons,
@@ -347,7 +361,7 @@ class _DetailScreenState extends State<DetailScreen> {
               },
             ),
           ],
-          if (item.isAnime) ...[
+          if (_viaMiruro(item)) ...[
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
@@ -380,14 +394,14 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           const SizedBox(height: 14),
           _PlayRow(
-            showPlay: !item.isAnime,
+            showPlay: !_viaMiruro(item),
             hasSource: SettingsService.instance.hasSource,
             trailerKey: d.trailerKey,
             item: item,
             onPlay: () => _play(item),
             onTrailer: () => _playTrailer(item, d),
           ),
-          if (_onVidsrc == false && !item.isAnime) ...[
+          if (_onVidsrc == false && !_viaMiruro(item)) ...[
             const SizedBox(height: 10),
             Text(
               'Not on Source 1. Play will try a backup source — or look for '
@@ -445,6 +459,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         child: c.profilePath == null
                             ? const ColoredBox(color: AppColors.shimmerBase)
                             : CachedNetworkImage(
+                                imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
                                 imageUrl: profileUrl(c.profilePath)!,
                                 fit: BoxFit.cover,
                                 memCacheWidth: 140,
@@ -949,6 +964,7 @@ class _EpisodeCard extends StatelessWidget {
               child: url == null
                   ? null
                   : CachedNetworkImage(
+                      imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
                       imageUrl: url,
                       width: 150,
                       fit: BoxFit.cover,

@@ -180,7 +180,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    if (kIsWeb || _isPlaceholder) return;
+    if (_isPlaceholder) return;
     _start();
   }
 

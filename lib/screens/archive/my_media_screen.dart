@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -80,7 +81,11 @@ class _MyMediaScreenState extends State<MyMediaScreen> {
       // ExoPlayer streams the file in place. Forcing a File path instead would
       // copy a multi-GB film into app cache on a TV with 2.96GB free.
       final uri = file.uri;
-      if (uri.scheme == 'file') {
+      // In a browser the picker hands back a blob: URL to the file in place,
+      // which the player streams like any other URL.
+      if (kIsWeb) {
+        _play(uri.toString(), file.name, PlayerSource.network);
+      } else if (uri.scheme == 'file') {
         _play(uri.toFilePath(), file.name, PlayerSource.file);
       } else {
         _play(uri.toString(), file.name, PlayerSource.contentUri);

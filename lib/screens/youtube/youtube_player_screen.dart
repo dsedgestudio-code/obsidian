@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -58,17 +57,6 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
       // embedding-disabled videos with a real message instead of a black frame.
       final info = await YoutubeDataService.instance.embed(widget.video.videoId);
       if (!mounted) return;
-
-      if (kIsWeb) {
-        // webview_flutter has no web implementation at all, so the browser can
-        // never play this. Say so plainly rather than showing an empty player.
-        setState(() {
-          _loading = false;
-          _error = 'Playback needs the Android build — there is no WebView in '
-              'the browser.\n\nRun the APK on the TV to watch.';
-        });
-        return;
-      }
 
       // The UA is now the platform's own, minus the tokens that get an embed
       // downgraded. It used to claim Chrome 120 while the TV runs Chrome 66 —

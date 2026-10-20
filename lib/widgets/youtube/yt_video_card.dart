@@ -1,4 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
+import '../web_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../constants/yt_theme.dart';
@@ -82,8 +86,17 @@ class _YtVideoCardState extends State<YtVideoCard> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (widget.video.thumbnailUrl.isNotEmpty)
+            // In the browser, straight from YouTube's image host: Piped's
+            // image proxy answers 502 (checked 2026-10-19), and the video id
+            // is all the URL needs.
+            if (kIsWeb)
+              webImage(
+                  'https://i.ytimg.com/vi/${widget.video.videoId}/hqdefault.jpg',
+                  error: const Icon(Icons.videocam_off_outlined,
+                      color: YtColors.textSecondary))
+            else if (widget.video.thumbnailUrl.isNotEmpty)
               CachedNetworkImage(
+                imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
                 imageUrl: widget.video.thumbnailUrl,
                 fit: BoxFit.cover,
                 // Cap the decode, not just the download — a grid of full-res
