@@ -72,14 +72,16 @@ const _sources = [
   ('YapGrid', 'https://yapgrid.com/embed', 'autoplay=1'),
 ];
 
-/// VidCore's position in [_sources], and where its "Not playing?" offer goes.
+/// VidCore's position in [_sources]: the one that resolves to an inner host
+/// and takes a start time and audio language.
 const _vidcoreAt = 0;
-const _offerTo = 1;
 
-/// How long VidCore gets before the app offers the next source. Measured
-/// starts ran 12–43 s, so most films are playing by then and the offer is
-/// rarely seen; it hides itself after [_offerFor].
-const _offerAfter = Duration(seconds: 30);
+/// How long a source has to start before the app offers the other one, and
+/// how long that offer then stays. There is no signal that a cross-origin
+/// player is working — the browser fires a frame's "load" event even for an
+/// error page — so this is a timed reminder that the Source button is there,
+/// on every source, not proof of failure.
+const _offerAfter = Duration(seconds: 18);
 const _offerFor = Duration(seconds: 15);
 
 /// VidCore's real player lives on another host behind vidcore.org's wrapper,
@@ -209,11 +211,17 @@ class BrowserWebViewController extends PlatformWebViewController {
   String? _current;
   int _serial = 0;
 
-  /// The VidCore film on screen and the origin its reports come from; the
-  /// deadline runs until the first report.
+  /// The film on screen, which source index is showing it, and — for VidCore
+  /// — the origin its messages come from.
   _Film? _watching;
+  int _currentSource = 0;
   String? _watchOrigin;
-  Timer? _deadline;
+
+  /// Bumped on every navigation, so a slow source resolution that finishes
+  /// after the viewer has moved on is ignored.
+  int _reqId = 0;
+
+  Timer? _deadline; // → offer the other source
   Timer? _noticeTimer;
 
   /// One page-wide listener; messages go to whichever player is watching.
@@ -257,13 +265,23 @@ class BrowserWebViewController extends PlatformWebViewController {
 
   Timer? _offerTimer;
 
+  /// A message arrived from the player (VidCore only): it is alive, so cancel
+  /// the retry and the offer.
   void _alive() {
     _deadline?.cancel();
     _offerTimer?.cancel();
     offer.value = false;
   }
 
+  /// The source shown in the offer, named in the pill.
+  int offerTarget = 0;
+  int _otherSource(int i) => (i + 1) % _sources.length;
+
+  /// The source has had long enough; point the viewer at the other one. Shown
+  /// on every source: with no "it's working" signal, suppressing it on a
+  /// source that looked loaded would also suppress it when that source is dead.
   void _offer() {
+    offerTarget = _otherSource(_currentSource);
     offer.value = true;
     _offerTimer?.cancel();
     _offerTimer = Timer(_offerFor, () => offer.value = false);
@@ -299,15 +317,13 @@ class BrowserWebViewController extends PlatformWebViewController {
     );
   }
 
-  /// The viewer took the offer: play the same film on [_offerTo].
+  /// The viewer took the offer: play the same film on the other source.
   void _switchToNext() {
     final film = _watching;
-    _stopWatching();
     if (film == null) return;
-    _say('Switched to Source ${_offerTo + 1}');
-    _current = film.appUrl(_offerTo);
-    page.value = _Frame(_urlFor(_offerTo, film), ++_serial, sandboxed: true);
-    _delegate?.onUrlChange?.call(UrlChange(url: _current));
+    final next = offerTarget;
+    _say('Switched to Source ${next + 1}');
+    _loadSource(next, film);
   }
 
   void _say(String text) {
@@ -318,6 +334,7 @@ class BrowserWebViewController extends PlatformWebViewController {
 
   Future<void> _show(String url) async {
     _current = url;
+    ++_reqId;
     _stopWatching();
     final uri = Uri.tryParse(url);
     if (uri == null || url == 'about:blank') {
@@ -336,9 +353,18 @@ class BrowserWebViewController extends PlatformWebViewController {
       return;
     }
     final (asked, f) = film;
-    final i = asked.clamp(0, _sources.length - 1);
+    await _loadSource(asked.clamp(0, _sources.length - 1), f);
+  }
+
+  /// Shows film [f] on source [i] and arms the offer of the other source for
+  /// when this one has not started within [_offerAfter]. VidCore cancels it
+  /// the moment it sends a message (see [_alive]).
+  Future<void> _loadSource(int i, _Film f) async {
+    _stopWatching();
+    final myReq = ++_reqId;
+    _currentSource = i;
     final base = i == _vidcoreAt ? await _vidcore() : null;
-    if (_current != url) return; // superseded while resolving
+    if (myReq != _reqId) return; // superseded while resolving
     final id = int.tryParse(f.id);
     final target = _urlFor(i, f,
         vidcoreBase: base,
@@ -346,13 +372,14 @@ class BrowserWebViewController extends PlatformWebViewController {
             ? null
             : WatchHistoryService.instance.resumeAt(f.type, id,
                 season: f.season, episode: f.episode));
-    if (i == _vidcoreAt && base != null) {
-      _active = this;
-      _watching = f;
-      _watchOrigin = Uri.parse(base).origin;
-      _deadline = Timer(_offerAfter, _offer);
-    }
+    _active = this;
+    _watching = f;
+    _current = f.appUrl(i);
+    _watchOrigin =
+        i == _vidcoreAt && base != null ? Uri.parse(base).origin : null;
+    _deadline = Timer(_offerAfter, _offer);
     page.value = _Frame(target, ++_serial, sandboxed: true);
+    _delegate?.onUrlChange?.call(UrlChange(url: _current));
   }
 
   @override
@@ -502,9 +529,9 @@ class BrowserWebViewWidget extends PlatformWebViewWidget {
                           ),
                           child: Text.rich(
                             TextSpan(children: [
-                              const TextSpan(text: 'Not playing?   '),
+                              const TextSpan(text: 'Trouble playing?   '),
                               TextSpan(
-                                text: 'Switch to Source ${_offerTo + 1}  →',
+                                text: 'Switch to Source ${c.offerTarget + 1}  →',
                                 style: AppText.body(
                                     size: 12.5,
                                     weight: 700,
