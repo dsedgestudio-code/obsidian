@@ -11,6 +11,7 @@ import '../constants/layout.dart';
 import '../models/media_item.dart';
 import '../screens/movies/genre_screen.dart';
 import '../services/tmdb_service.dart';
+import 'content_row.dart';
 import 'focus_reveal.dart';
 
 /// Browse by Genre: a row of picture tiles on Movies home.
@@ -44,7 +45,12 @@ class GenreRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(gutter, Layout.sectionGap(w), gutter, 14),
+          padding: EdgeInsets.fromLTRB(
+            gutter,
+            Layout.sectionGap(w),
+            gutter,
+            14,
+          ),
           child: Row(
             children: [
               Container(width: 22, height: 2, color: AppColors.red),
@@ -62,17 +68,20 @@ class GenreRow extends StatelessWidget {
         ),
         SizedBox(
           height: _GenreTile.height(w),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            // A focused tile grows; it must not be cut by the row's edges.
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            itemCount: _genres.length,
-            separatorBuilder: (_, __) => SizedBox(width: Layout.rowGap(w)),
-            itemBuilder: (context, i) {
-              final (label, path, screen) = _genres[i];
-              return _GenreTile(label: label, path: path, screen: screen);
-            },
+          child: RowArrows(
+            builder: (scroll) => ListView.separated(
+              controller: scroll,
+              scrollDirection: Axis.horizontal,
+              // A focused tile grows; it must not be cut by the row's edges.
+              clipBehavior: Clip.none,
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              itemCount: _genres.length,
+              separatorBuilder: (_, __) => SizedBox(width: Layout.rowGap(w)),
+              itemBuilder: (context, i) {
+                final (label, path, screen) = _genres[i];
+                return _GenreTile(label: label, path: path, screen: screen);
+              },
+            ),
           ),
         ),
       ],
@@ -117,8 +126,9 @@ class _GenreTileState extends State<_GenreTile> with FocusReveal<_GenreTile> {
     return null;
   }
 
-  void _open() => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => widget.screen));
+  void _open() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => widget.screen));
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +141,9 @@ class _GenreTileState extends State<_GenreTile> with FocusReveal<_GenreTile> {
       onShowHoverHighlight: (v) => setState(() => _on = v),
       mouseCursor: SystemMouseCursors.click,
       actions: {
-        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _open()),
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => _open(),
+        ),
       },
       child: GestureDetector(
         onTap: _open,

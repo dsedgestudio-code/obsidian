@@ -9,6 +9,7 @@ import '../constants/app_theme.dart';
 import '../constants/layout.dart';
 import '../screens/movies/detail_screen.dart';
 import '../services/watch_history_service.dart';
+import 'content_row.dart';
 import 'focus_reveal.dart';
 
 /// Continue Watching, at the top of Movies home. Absent until something has
@@ -34,8 +35,12 @@ class ContinueRow extends StatelessWidget {
           children: [
             // The same chapter mark as every other row.
             Padding(
-              padding:
-                  EdgeInsets.fromLTRB(gutter, Layout.sectionGap(w), gutter, 14),
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                Layout.sectionGap(w),
+                gutter,
+                14,
+              ),
               child: Row(
                 children: [
                   Container(width: 22, height: 2, color: AppColors.red),
@@ -53,17 +58,22 @@ class ContinueRow extends StatelessWidget {
             ),
             SizedBox(
               height: _ContinueCard.height(w),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                itemCount: entries.length,
-                separatorBuilder: (_, __) => SizedBox(width: Layout.rowGap(w)),
-                itemBuilder: (context, i) => _ContinueCard(
-                  key: ValueKey(
-                      '${entries[i].item.mediaType}/${entries[i].item.id}'),
-                  entry: entries[i],
-                  onRemove: () => _remove(context, i, entries[i]),
+              child: RowArrows(
+                builder: (scroll) => ListView.separated(
+                  controller: scroll,
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  itemCount: entries.length,
+                  separatorBuilder: (_, __) =>
+                      SizedBox(width: Layout.rowGap(w)),
+                  itemBuilder: (context, i) => _ContinueCard(
+                    key: ValueKey(
+                      '${entries[i].item.mediaType}/${entries[i].item.id}',
+                    ),
+                    entry: entries[i],
+                    onRemove: () => _remove(context, i, entries[i]),
+                  ),
                 ),
               ),
             ),
@@ -80,19 +90,21 @@ class ContinueRow extends StatelessWidget {
     history.remove(entry);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        backgroundColor: const Color(0xFF161616),
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          '${entry.item.title} removed from Continue Watching',
-          style: AppText.body(size: 12.5, color: AppColors.white),
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF161616),
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            '${entry.item.title} removed from Continue Watching',
+            style: AppText.body(size: 12.5, color: AppColors.white),
+          ),
+          action: SnackBarAction(
+            label: 'UNDO',
+            textColor: AppColors.red,
+            onPressed: () => history.restore(index, entry),
+          ),
         ),
-        action: SnackBarAction(
-          label: 'UNDO',
-          textColor: AppColors.red,
-          onPressed: () => history.restore(index, entry),
-        ),
-      ));
+      );
   }
 }
 
@@ -147,8 +159,9 @@ class _ContinueCardState extends State<_ContinueCard>
         onShowFocusHighlight: (v) => setState(() => _focused = v),
         onShowHoverHighlight: (v) => setState(() => _hover = v),
         actions: {
-          ActivateIntent:
-              CallbackAction<ActivateIntent>(onInvoke: (_) => _open()),
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => _open(),
+          ),
         },
         child: GestureDetector(
           onTap: _open,
@@ -186,9 +199,9 @@ class _ContinueCardState extends State<_ContinueCard>
                               ImageRenderMethodForWeb.HttpGet,
                           imageUrl: url,
                           fit: BoxFit.cover,
-                          memCacheWidth: (cardW *
-                                  MediaQuery.devicePixelRatioOf(context))
-                              .round(),
+                          memCacheWidth:
+                              (cardW * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                           fadeInDuration: const Duration(milliseconds: 200),
                           placeholder: (_, __) =>
                               const ColoredBox(color: AppColors.shimmerBase),
@@ -276,8 +289,11 @@ class _RemoveButton extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.white.withValues(alpha: 0.35)),
           ),
-          child: const Icon(Icons.close_rounded,
-              size: 16, color: AppColors.white),
+          child: const Icon(
+            Icons.close_rounded,
+            size: 16,
+            color: AppColors.white,
+          ),
         ),
       ),
     );

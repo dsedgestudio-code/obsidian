@@ -51,9 +51,6 @@ class ContentRow extends StatefulWidget {
 
 class _ContentRowState extends State<ContentRow> {
   late final Future<List<MediaItem>> _future;
-  final ScrollController _scroll = ScrollController();
-  bool _canLeft = false;
-  bool _canRight = false;
 
   @override
   void initState() {
@@ -63,38 +60,6 @@ class _ContentRowState extends State<ContentRow> {
     _future = TmdbService.instance.list(
       widget.spec.path,
       fallbackType: widget.spec.fallbackType,
-    );
-    _scroll.addListener(_updateArrows);
-  }
-
-  @override
-  void dispose() {
-    _scroll.removeListener(_updateArrows);
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _updateArrows() {
-    if (!_scroll.hasClients) return;
-    final left = _scroll.offset > 4;
-    final right = _scroll.offset < _scroll.position.maxScrollExtent - 4;
-    if (left != _canLeft || right != _canRight) {
-      setState(() {
-        _canLeft = left;
-        _canRight = right;
-      });
-    }
-  }
-
-  /// Page by roughly a screenful, so a click moves a meaningful distance
-  /// instead of nudging one card.
-  void _page(int direction) {
-    if (!_scroll.hasClients) return;
-    final delta = _scroll.position.viewportDimension * 0.8 * direction;
-    _scroll.animateTo(
-      (_scroll.offset + delta).clamp(0.0, _scroll.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
     );
   }
 
@@ -176,33 +141,21 @@ class _ContentRowState extends State<ContentRow> {
               if (items.isEmpty) {
                 return const _RowMessage(message: 'Nothing here.');
               }
-              // Arrows appear only once there is somewhere to scroll to, and
-              // are pure affordance — the D-pad still drives focus directly, so
-              // nothing here is required to use the row on a remote.
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) => _updateArrows(),
-              );
-              return Stack(
-                children: [
-                  ListView.separated(
-                    controller: _scroll,
-                    scrollDirection: Axis.horizontal,
-                    // A focused card grows; the row must not cut it.
-                    clipBehavior: Clip.none,
-                    padding: EdgeInsets.symmetric(horizontal: gutter),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => SizedBox(width: gap),
-                    itemBuilder: (context, i) => MediaCard(
-                      item: items[i],
-                      autofocus: widget.autofocusFirst && i == 0,
-                      onSelect: () => widget.onSelect(items[i]),
-                    ),
+              return RowArrows(
+                builder: (scroll) => ListView.separated(
+                  controller: scroll,
+                  scrollDirection: Axis.horizontal,
+                  // A focused card grows; the row must not cut it.
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => SizedBox(width: gap),
+                  itemBuilder: (context, i) => MediaCard(
+                    item: items[i],
+                    autofocus: widget.autofocusFirst && i == 0,
+                    onSelect: () => widget.onSelect(items[i]),
                   ),
-                  if (_canLeft)
-                    _ScrollArrow(left: true, onTap: () => _page(-1)),
-                  if (_canRight)
-                    _ScrollArrow(left: false, onTap: () => _page(1)),
-                ],
+                ),
               );
             },
           ),
@@ -230,6 +183,75 @@ class _RowMessage extends StatelessWidget {
           style: AppText.body(size: 12, color: AppColors.textSecondary),
         ),
       ),
+    );
+  }
+}
+
+/// A horizontal row with left/right arrows for a mouse, shown only while
+/// there is more that way. Every row on Home uses it.
+///
+/// Pure affordance: the D-pad still drives focus directly, so nothing here is
+/// required to use a row on a remote.
+class RowArrows extends StatefulWidget {
+  final Widget Function(ScrollController scroll) builder;
+  const RowArrows({super.key, required this.builder});
+
+  @override
+  State<RowArrows> createState() => _RowArrowsState();
+}
+
+class _RowArrowsState extends State<RowArrows> {
+  final ScrollController _scroll = ScrollController();
+  bool _canLeft = false;
+  bool _canRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_update);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _update() {
+    if (!_scroll.hasClients) return;
+    final left = _scroll.offset > 4;
+    final right = _scroll.offset < _scroll.position.maxScrollExtent - 4;
+    if (left != _canLeft || right != _canRight) {
+      setState(() {
+        _canLeft = left;
+        _canRight = right;
+      });
+    }
+  }
+
+  /// Page by roughly a screenful, so a click moves a meaningful distance
+  /// instead of nudging one card.
+  void _page(int direction) {
+    if (!_scroll.hasClients) return;
+    final delta = _scroll.position.viewportDimension * 0.8 * direction;
+    _scroll.animateTo(
+      (_scroll.offset + delta).clamp(0.0, _scroll.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Whether there is more to the right is only known after layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    return Stack(
+      children: [
+        widget.builder(_scroll),
+        if (_canLeft) _ScrollArrow(left: true, onTap: () => _page(-1)),
+        if (_canRight) _ScrollArrow(left: false, onTap: () => _page(1)),
+      ],
     );
   }
 }
