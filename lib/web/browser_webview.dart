@@ -50,25 +50,31 @@ class BrowserWebViewPlatform extends WebViewPlatform {
 /// silently, so neither can be fenced here; these three play sandboxed with
 /// no ad servers contacted and no pop-ups on click (checked 2026-10-19).
 ///
-/// VidCore is first: it takes a start time (Continue Watching resumes there)
-/// and an audio language. Until October 2026 its player also posted
+/// YapGrid is first: the owner's choice on 2026-10-23, for its player's
+/// look, knowing it streamed at 480p where VidCore reached 1080p (measured
+/// the same day). VidCore is second: it takes a start time (Continue
+/// Watching resumes there) and an audio language. Until October 2026 its player also posted
 /// VIDEO_PROGRESS every second, which let the app switch source by itself;
 /// on 2026-10-23 it posted nothing at all, playing or not (checked with
 /// clicks, sandboxed and not). A source that is silent while it plays cannot
 /// be told apart from one that is down, so the app now OFFERS the next
 /// source after [_offerAfter] instead of switching, and any message VidCore
-/// does send counts as playing. YapGrid is the fallback; EmbedWave, which
-/// never starts without a click, is last.
+/// does send counts as playing; the offer goes back to YapGrid. EmbedWave,
+/// which never starts without a click, is last.
 ///
 /// Query: autoplay, and on VidCore `lang` — the app's EN/HI chips send
 /// ds_lang, which becomes VidCore's audio-language (dub) selector. None of
 /// the three takes a quality parameter; VidCore adapts quality itself.
 const _filmHosts = ['vidsrc.to', 'vidlink.pro', 'vidfast.pro'];
 const _sources = [
-  ('VidCore', '', 'autoplay=true'), // base resolved at run time, see below
   ('YapGrid', 'https://yapgrid.com/embed', 'autoplay=1'),
+  ('VidCore', '', 'autoplay=true'), // base resolved at run time, see below
   ('EmbedWave', 'https://embedwave.cc/embed', 'autoplay=1'),
 ];
+
+/// VidCore's position in [_sources], and where its "Not playing?" offer goes.
+const _vidcoreAt = 1;
+const _offerTo = 0;
 
 /// How long VidCore gets before the app offers the next source. Measured
 /// starts ran 12–43 s, so most films are playing by then and the offer is
@@ -121,9 +127,9 @@ class _Film {
 /// Watching resumes where the viewer left off.
 String _urlFor(int i, _Film f, {String? vidcoreBase, int? startAt}) {
   final (_, base, query) = _sources[i];
-  final b = i == 0 ? (vidcoreBase ?? 'https://vidcore.org/embed') : base;
-  final lang = i == 0 && f.lang.isNotEmpty ? '&lang=${f.lang}' : '';
-  final at = i == 0 && startAt != null ? '&startAt=$startAt' : '';
+  final b = i == _vidcoreAt ? (vidcoreBase ?? 'https://vidcore.org/embed') : base;
+  final lang = i == _vidcoreAt && f.lang.isNotEmpty ? '&lang=${f.lang}' : '';
+  final at = i == _vidcoreAt && startAt != null ? '&startAt=$startAt' : '';
   return '$b/${f.type}/${f.id}${f.tail}?$query$lang$at';
 }
 
@@ -293,14 +299,14 @@ class BrowserWebViewController extends PlatformWebViewController {
     );
   }
 
-  /// The viewer took the offer: play the same film on Source 2.
+  /// The viewer took the offer: play the same film on [_offerTo].
   void _switchToNext() {
     final film = _watching;
     _stopWatching();
     if (film == null) return;
-    _say('Switched to Source 2');
-    _current = film.appUrl(1);
-    page.value = _Frame(_urlFor(1, film), ++_serial, sandboxed: true);
+    _say('Switched to Source ${_offerTo + 1}');
+    _current = film.appUrl(_offerTo);
+    page.value = _Frame(_urlFor(_offerTo, film), ++_serial, sandboxed: true);
     _delegate?.onUrlChange?.call(UrlChange(url: _current));
   }
 
@@ -330,7 +336,7 @@ class BrowserWebViewController extends PlatformWebViewController {
       return;
     }
     final (i, f) = film;
-    final base = i == 0 ? await _vidcore() : null;
+    final base = i == _vidcoreAt ? await _vidcore() : null;
     if (_current != url) return; // superseded while resolving
     final id = int.tryParse(f.id);
     final target = _urlFor(i, f,
@@ -339,7 +345,7 @@ class BrowserWebViewController extends PlatformWebViewController {
             ? null
             : WatchHistoryService.instance.resumeAt(f.type, id,
                 season: f.season, episode: f.episode));
-    if (i == 0 && base != null) {
+    if (i == _vidcoreAt && base != null) {
       _active = this;
       _watching = f;
       _watchOrigin = Uri.parse(base).origin;
@@ -497,7 +503,7 @@ class BrowserWebViewWidget extends PlatformWebViewWidget {
                             TextSpan(children: [
                               const TextSpan(text: 'Not playing?   '),
                               TextSpan(
-                                text: 'Switch to Source 2  →',
+                                text: 'Switch to Source ${_offerTo + 1}  →',
                                 style: AppText.body(
                                     size: 12.5,
                                     weight: 700,

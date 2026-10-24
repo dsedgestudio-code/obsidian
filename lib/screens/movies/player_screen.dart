@@ -262,8 +262,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _followSource(UrlChange change) {
     final host = Uri.tryParse(change.url ?? '')?.host;
-    final i = backupSources.indexWhere((s) => Uri.parse(s.$2).host == host);
-    if (i >= 0 && mounted) setState(() => _source = i + 1);
+    final hosts = [
+      Uri.parse(defaultSourceTemplate).host,
+      for (final s in backupSources) Uri.parse(s.$2).host,
+    ];
+    final i = hosts.indexOf(host ?? '');
+    if (i >= 0 && mounted) setState(() => _source = i);
   }
 
   /// Recovery. If the page ends up somewhere unhelpful, reloading the film
