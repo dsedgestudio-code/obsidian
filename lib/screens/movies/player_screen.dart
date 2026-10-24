@@ -250,11 +250,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },
+          // Browser only: the player moves on to the next source by itself
+          // when the first does not start; keep the Source chip in step.
+          onUrlChange: kIsWeb ? _followSource : null,
         ),
       );
     if (ua != null) c.setUserAgent(ua);
     c.loadRequest(Uri.parse(playbackUrl!));
     setState(() => _controller = c);
+  }
+
+  void _followSource(UrlChange change) {
+    final host = Uri.tryParse(change.url ?? '')?.host;
+    final i = backupSources.indexWhere((s) => Uri.parse(s.$2).host == host);
+    if (i >= 0 && mounted) setState(() => _source = i + 1);
   }
 
   /// Recovery. If the page ends up somewhere unhelpful, reloading the film

@@ -48,6 +48,9 @@ class SettingsService extends ChangeNotifier {
   /// shape as the TMDB key and the source template. The placeholder counts as
   /// unset, so an unedited constant never gets sent to Google as a real key.
   String get youtubeApiKey {
+    // Never in the browser build: the key would ship to every visitor, and
+    // it only adds an optional check before playback.
+    if (kIsWeb) return '';
     if (_youtubeApiKey.isNotEmpty) return _youtubeApiKey;
     return defaultYoutubeApiKey == 'YOUR_YOUTUBE_API_KEY_HERE'
         ? ''

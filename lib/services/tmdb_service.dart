@@ -40,6 +40,9 @@ class TmdbService {
   /// to the compiled-in constant, so an APK built with the constant set still
   /// works with no setup.
   String get _key {
+    // In a browser the key is added by the site's server (/api/tmdb), so it
+    // is never part of the code a visitor downloads.
+    if (kIsWeb) return 'server';
     final fromSettings = SettingsService.instance.tmdbApiKey;
     if (fromSettings.isNotEmpty) return fromSettings;
     return tmdbApiKey == 'YOUR_TMDB_API_KEY_HERE' ? '' : tmdbApiKey;
@@ -57,6 +60,14 @@ class TmdbService {
 
   Uri _uri(String path, [Map<String, String> extra = const {}]) {
     final parts = path.split('?');
+    if (kIsWeb) {
+      return Uri(path: '/api/tmdb', queryParameters: {
+        'path': parts[0],
+        if (parts.length > 1 && parts[1].isNotEmpty)
+          ...Uri.splitQueryString(parts[1]),
+        ...extra,
+      });
+    }
     return Uri.https(tmdbHost, '$tmdbBasePath${parts[0]}', {
       if (parts.length > 1 && parts[1].isNotEmpty)
         ...Uri.splitQueryString(parts[1]),

@@ -24,6 +24,8 @@ dependencies:
   path_provider: ^2.1.6
   # Web build only (lib/main_web.dart, lib/web/): the browser stand-in for
   # the Android WebView.
+  flutter_web_plugins:
+    sdk: flutter
   web: ^1.1.0
   webview_flutter_platform_interface: ^2.14.0
   pointer_interceptor: ^0.10.1+3

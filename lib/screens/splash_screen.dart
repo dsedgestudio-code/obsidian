@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
+import '../services/tmdb_service.dart';
+import '../web/title_links.dart';
 import 'launcher_screen.dart';
+import 'movies/detail_screen.dart';
 
 /// The wordmark is a word in a font, so it is rendered as text rather than
 /// shipped as the reference PNG. That buys three things: each element animates
@@ -58,6 +61,12 @@ class _SplashScreenState extends State<SplashScreen>
       curve: const Interval(0.32, 0.45, curve: Curves.easeOut),
     );
 
+    // Browser only: a refresh, or arriving on a title link, goes straight in.
+    if (TitleLinks.skipIntro) {
+      _c.value = 1;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _goToLauncher());
+      return;
+    }
     _c.forward().whenComplete(_goToLauncher);
   }
 
@@ -70,6 +79,21 @@ class _SplashScreenState extends State<SplashScreen>
         transitionsBuilder: (_, anim, __, child) =>
             FadeTransition(opacity: anim, child: child),
       ),
+    );
+    _openLinkedTitle();
+  }
+
+  /// The title in the address the site was opened on, over the launcher, so
+  /// Back from it lands somewhere. A link to a title that no longer exists
+  /// simply leaves the launcher showing.
+  void _openLinkedTitle() {
+    final link = TitleLinks.pending;
+    if (link == null) return;
+    TitleLinks.pending = null;
+    final nav = Navigator.of(context);
+    TmdbService.instance.detail(link.$2, link.$1).then<void>(
+      (d) => nav.push(DetailScreen.route(d.item)),
+      onError: (_) {},
     );
   }
 

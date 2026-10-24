@@ -13,6 +13,7 @@ import '../../models/media_item.dart';
 import '../../services/tmdb_service.dart';
 import '../../services/my_list_service.dart';
 import '../../services/settings_service.dart';
+import '../../services/watch_history_service.dart';
 import '../../models/yt_video.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/skeleton.dart';
@@ -20,6 +21,7 @@ import '../youtube/youtube_player_screen.dart';
 import '../youtube/youtube_web_screen.dart';
 import 'player_screen.dart';
 import '../../web/open_tab.dart';
+import '../../web/title_links.dart';
 
 /// The whole screen is ONE request.
 ///
@@ -30,6 +32,13 @@ class DetailScreen extends StatefulWidget {
   final MediaItem item;
 
   const DetailScreen({super.key, required this.item});
+
+  /// The route every title page opens with. Its name is the page's address
+  /// in a browser (/title/tv/1399); Android ignores it.
+  static Route<void> route(MediaItem item) => MaterialPageRoute(
+        settings: RouteSettings(name: TitleLinks.path(item.mediaType, item.id)),
+        builder: (_) => DetailScreen(item: item),
+      );
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -56,8 +65,79 @@ class _DetailScreenState extends State<DetailScreen> {
       widget.item.id,
       widget.item.isTv ? 'tv' : 'movie',
     );
+    _applySaved();
     _check();
     _loadEpisodes(_season);
+    _future.then((d) {
+      _detail = d;
+      if (mounted && _applySaved()) _selectionChanged();
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _episodeScroll.dispose();
+    super.dispose();
+  }
+
+  /// The detail response, once it has arrived: a saved episode past the end
+  /// of its season can only be resolved with the season lengths in hand.
+  MediaDetail? _detail;
+
+  final _episodeScroll = ScrollController();
+
+  /// Takes season and episode from Continue Watching, if this series is in
+  /// it. True when the selection changed.
+  bool _applySaved() {
+    final item = widget.item;
+    if (!item.isTv || _viaMiruro(item)) return false;
+    final saved = WatchHistoryService.instance.entryFor('tv', item.id);
+    if (saved?.season == null) return false;
+    var (s, e) = (saved!.season!, saved.episode ?? 1);
+    // Finishing a season's last episode saves "episode n+1": that is episode
+    // 1 of the next season, or the last episode while there is no next one.
+    final seasons = _detail?.seasons ?? const <TvSeason>[];
+    final cur = seasons.where((x) => x.seasonNumber == s).firstOrNull;
+    if (cur != null && cur.episodeCount > 0 && e > cur.episodeCount) {
+      (s, e) = seasons.any((x) => x.seasonNumber == s + 1)
+          ? (s + 1, 1)
+          : (s, cur.episodeCount);
+    }
+    if (s == _season && e == _episode) return false;
+    _season = s;
+    _episode = e;
+    _onVidsrc = null;
+    return true;
+  }
+
+  void _selectionChanged() {
+    setState(() {});
+    _check();
+    _loadEpisodes(_season);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealEpisode());
+  }
+
+  /// Scrolls the episode strip to the selected episode, which after a resume
+  /// can be far off to the right.
+  void _revealEpisode() {
+    if (!_episodeScroll.hasClients) return;
+    final p = _episodeScroll.position;
+    _episodeScroll.jumpTo(
+        ((_episode - 1) * 160.0 - 20).clamp(0.0, p.maxScrollExtent));
+  }
+
+  /// The Play label names what will play, so a restored episode is never a
+  /// surprise.
+  String get _playLabel {
+    final item = widget.item;
+    final resume = WatchHistoryService.instance.resumeAt(
+            item.mediaType, item.id,
+            season: _season, episode: _episode) !=
+        null;
+    final verb = resume ? '▶  Resume' : '▶  Play';
+    return item.isTv && !_viaMiruro(item)
+        ? '$verb  S$_season · E$_episode'
+        : verb;
   }
 
   /// Whether vidsrc has the selected title/episode. Null until known, and
@@ -86,7 +166,10 @@ class _DetailScreenState extends State<DetailScreen> {
     TmdbService.instance
         .episodes(widget.item.id, season)
         .then((v) {
-          if (mounted) setState(() => _episodes[season] = v);
+          if (!mounted) return;
+          setState(() => _episodes[season] = v);
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => _revealEpisode());
         })
         // The number pills remain, so a failed call costs only the names.
         .catchError((_) {});
@@ -122,7 +205,13 @@ class _DetailScreenState extends State<DetailScreen> {
   /// state itself when there is nothing to play — it never silently becomes a
   /// trailer, because a trailer is not the movie.
   void _play(MediaItem item) {
-    Navigator.of(context).push(
+    WatchHistoryService.instance.record(
+      item,
+      season: item.isTv ? _season : null,
+      episode: item.isTv ? _episode : null,
+    );
+    Navigator.of(context)
+        .push(
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
           mediaId: item.id,
@@ -135,7 +224,16 @@ class _DetailScreenState extends State<DetailScreen> {
           source: _onVidsrc == false ? 1 : 0,
         ),
       ),
-    );
+    )
+        // The player may have moved on to the next episode by itself.
+        .then((_) {
+      if (!mounted) return;
+      if (_applySaved()) {
+        _selectionChanged();
+      } else {
+        setState(() {}); // the Play label may now say Resume
+      }
+    });
   }
 
   /// Anime plays on Miruro in the app. A browser cannot show Miruro inside a
@@ -146,6 +244,7 @@ class _DetailScreenState extends State<DetailScreen> {
   /// Miruro's search for this title, full screen. Miruro has its own sub/dub
   /// toggle, server list and episode picker, so none of ours apply.
   void _watchAnime(MediaItem item) {
+    WatchHistoryService.instance.record(item);
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
@@ -374,6 +473,7 @@ class _DetailScreenState extends State<DetailScreen> {
               season: _season,
               episode: _episode,
               episodes: _episodes[_season],
+              episodeScroll: _episodeScroll,
               onChanged: (s, e) {
                 setState(() {
                   _season = s;
@@ -420,6 +520,7 @@ class _DetailScreenState extends State<DetailScreen> {
           _PlayRow(
             showPlay: !_viaMiruro(item),
             hasSource: SettingsService.instance.hasSource,
+            playLabel: _playLabel,
             trailerKey: d.trailerKey,
             item: item,
             onPlay: () => _play(item),
@@ -551,11 +652,8 @@ class _DetailScreenState extends State<DetailScreen> {
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (_, i) => MediaCard(
               item: d.similar[i],
-              onSelect: () => Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => DetailScreen(item: d.similar[i]),
-                ),
-              ),
+              onSelect: () => Navigator.of(context)
+                  .pushReplacement(DetailScreen.route(d.similar[i])),
             ),
           ),
         ),
@@ -760,6 +858,7 @@ class _PlayRow extends StatelessWidget {
   /// False for anime, whose play button is Miruro's, above this row.
   final bool showPlay;
   final bool hasSource;
+  final String playLabel;
   final String? trailerKey;
   final MediaItem item;
   final VoidCallback onPlay;
@@ -768,6 +867,7 @@ class _PlayRow extends StatelessWidget {
   const _PlayRow({
     this.showPlay = true,
     required this.hasSource,
+    required this.playLabel,
     required this.trailerKey,
     required this.item,
     required this.onPlay,
@@ -790,7 +890,7 @@ class _PlayRow extends StatelessWidget {
           children: [
             if (showPlay)
               _PlayButton(
-                label: hasSource ? '▶  Play' : '▶  Play  ·  no source',
+                label: hasSource ? playLabel : '▶  Play  ·  no source',
                 filled: hasSource,
                 onPressed: onPlay,
               ),
@@ -843,9 +943,11 @@ class _SeasonPicker extends StatelessWidget {
   /// Names and stills for [season], once loaded. Null shows number pills.
   final List<TvEpisode>? episodes;
   final void Function(int season, int episode) onChanged;
+  final ScrollController episodeScroll;
 
   const _SeasonPicker({
     required this.seasons,
+    required this.episodeScroll,
     required this.season,
     required this.episode,
     required this.onChanged,
@@ -916,6 +1018,7 @@ class _SeasonPicker extends StatelessWidget {
           SizedBox(
             height: 116,
             child: ListView.separated(
+              controller: episodeScroll,
               scrollDirection: Axis.horizontal,
               itemCount: eps.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),

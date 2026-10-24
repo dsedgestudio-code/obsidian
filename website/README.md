@@ -23,8 +23,20 @@ npx vercel --prod
 
 The first run asks you to log in and name the project; accept the defaults. Vercel serves `public/` and turns `api/` into functions.
 
+**Required once:** in Vercel → Project → Settings → Environment Variables, add `TMDB_API_KEY` (the TMDB v3 key). Without it every catalogue row says the server is not configured.
+
+- `api/tmdb.js` adds the TMDB key on the server, so the site's code never contains it, and lets the CDN cache answers for everyone.
 - `api/innertube.js` forwards the app's YouTube fallback requests, because a browser may not call youtube.com directly.
+- Every function refuses requests that do not come from the site's own pages (`api/_guard.js`).
 - The site sends `noindex`, so search engines leave it alone.
+
+## Security
+
+- No API key is in the site's code (the YouTube key is simply not used in a browser; it only added an optional check before playback).
+- Headers, in `vercel.json`: a Content-Security-Policy that allows scripts only from this site and data only to the hosts the app uses; HSTS; a Permissions-Policy that turns off camera, microphone, location, payments and other device access; `Cross-Origin-Opener-Policy`; and no framing by other sites.
+- Flutter's engine is served from this site (`--no-web-resources-cdn`), not Google's CDN.
+- Everything a visitor saves (My List, Continue Watching, settings) stays in their own browser. There are no accounts, no analytics and no server-side storage.
+- Film players run in a sandboxed frame: no pop-ups, no redirecting the page.
 
 ## Where the browser differs from Android, and why
 

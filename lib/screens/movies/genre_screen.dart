@@ -230,9 +230,7 @@ class _CatalogState extends State<_Catalog> {
               final item = _items[i];
               return PosterTile(
                 item: item,
-                onSelect: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => DetailScreen(item: item)),
-                ),
+                onSelect: () => Navigator.of(context).push(DetailScreen.route(item)),
               );
             },
           ),

@@ -6,6 +6,7 @@ import '../../models/media_item.dart';
 import '../../services/tmdb_service.dart';
 import '../../widgets/content_row.dart';
 import '../../widgets/hero_banner.dart';
+import '../../web/title_links.dart';
 import 'detail_screen.dart';
 import 'genre_screen.dart';
 
@@ -69,6 +70,7 @@ class RowListScreen extends StatelessWidget {
 void _openDetail(BuildContext context, MediaItem item) {
   Navigator.of(context).push(
     PageRouteBuilder(
+      settings: RouteSettings(name: TitleLinks.path(item.mediaType, item.id)),
       transitionDuration: const Duration(milliseconds: 300),
       reverseTransitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (_, __, ___) => DetailScreen(item: item),

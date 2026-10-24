@@ -272,9 +272,12 @@ class DiagnosticsService {
   // ---------------------------------------------------------------- 4. TMDB
   Future<DiagResult> _tmdb() async {
     const name = 'TMDB API';
-    final key = SettingsService.instance.tmdbApiKey.isNotEmpty
-        ? SettingsService.instance.tmdbApiKey
-        : (tmdbApiKey == 'YOUR_TMDB_API_KEY_HERE' ? '' : tmdbApiKey);
+    // Not in a browser: the key stays on the server there (/api/tmdb).
+    final key = kIsWeb
+        ? ''
+        : SettingsService.instance.tmdbApiKey.isNotEmpty
+            ? SettingsService.instance.tmdbApiKey
+            : (tmdbApiKey == 'YOUR_TMDB_API_KEY_HERE' ? '' : tmdbApiKey);
 
     if (key.isEmpty) {
       return const DiagResult(

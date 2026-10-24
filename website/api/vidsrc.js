@@ -6,7 +6,10 @@
 // data.vidsrc.sh over HTTP/3 and was seen to time out there, and a failed
 // check hides the button. Answers are cached on the CDN for everyone.
 
+const sameSite = require('./_guard');
+
 module.exports = async (req, res) => {
+  if (!sameSite(req, res)) return;
   const p = new URL(req.url, 'http://local').searchParams;
   const type = p.get('type');
   const tmdb = p.get('tmdb') || '';

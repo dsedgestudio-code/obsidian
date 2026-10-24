@@ -5,9 +5,12 @@
 // YouTube unchanged and the answer returned unchanged, so the app's own
 // InnertubeService parses it exactly as it does on Android.
 
+const sameSite = require('./_guard');
+
 const ALLOWED = new Set(['search', 'browse', 'next']);
 
 module.exports = async (req, res) => {
+  if (!sameSite(req, res)) return;
   res.setHeader('Cache-Control', 'no-store');
   const endpoint = new URL(req.url, 'http://local').searchParams.get('endpoint');
   if (req.method !== 'POST' || !ALLOWED.has(endpoint)) {

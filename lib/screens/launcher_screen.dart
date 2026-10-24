@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -106,7 +107,7 @@ class _LauncherScreenState extends State<LauncherScreen>
       LogicalKeyboardKey.digit4,
     ];
     // 0 opens diagnostics, alongside 1-4 for the sections.
-    if (event.logicalKey == LogicalKeyboardKey.digit0) {
+    if (event.logicalKey == LogicalKeyboardKey.digit0 && !kIsWeb) {
       _openDiagnostics();
       return KeyEventResult.handled;
     }
@@ -249,7 +250,8 @@ class _LauncherScreenState extends State<LauncherScreen>
         // phone in the hand, where there is no remote to hint at.
         if (!Layout.isCompact(w))
           Text(
-            'PRESS 1-4 TO JUMP   ·   OK TO OPEN',
+            // A browser has a keyboard, not a remote with an OK key.
+            kIsWeb ? 'PRESS 1-4 TO JUMP' : 'PRESS 1-4 TO JUMP   ·   OK TO OPEN',
             style: AppText.body(
               size: Layout.meta(w) * 0.86,
               weight: 600,
@@ -258,12 +260,14 @@ class _LauncherScreenState extends State<LauncherScreen>
             ),
           ),
         const Spacer(),
-        _FooterAction(
-          icon: Icons.monitor_heart_rounded,
-          label: 'DIAGNOSTICS',
-          shortcut: '0',
-          onPressed: _openDiagnostics,
-        ),
+        // Diagnostics checks a TV; in a browser it has nothing to report on.
+        if (!kIsWeb)
+          _FooterAction(
+            icon: Icons.monitor_heart_rounded,
+            label: 'DIAGNOSTICS',
+            shortcut: '0',
+            onPressed: _openDiagnostics,
+          ),
       ],
     );
   }

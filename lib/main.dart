@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 
 import 'constants/app_theme.dart';
 import 'services/my_list_service.dart';
+import 'services/watch_history_service.dart';
 import 'services/settings_service.dart';
 import 'services/safe_mode.dart';
 import 'services/usb_courier.dart';
 import 'screens/safe_mode_screen.dart';
 import 'screens/splash_screen.dart';
+import 'web/title_links.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +42,7 @@ Future<void> main() async {
   // "not configured" state that is about to become configured a tick later.
   await SettingsService.instance.load();
   await MyListService.instance.load();
+  await WatchHistoryService.instance.load();
 
   runApp(const ObsidianApp());
 
@@ -90,6 +93,17 @@ class ObsidianApp extends StatelessWidget {
             const ActivateIntent(),
       },
       home: const SplashScreen(),
+      // Browser only. The address may be a title link (/title/tv/1399); the
+      // app still starts on the splash, which opens that title itself.
+      navigatorObservers: [if (TitleLinks.enabled) TitleLinkObserver()],
+      onGenerateInitialRoutes: TitleLinks.enabled
+          ? (_) => [
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: '/'),
+                  builder: (_) => const SplashScreen(),
+                ),
+              ]
+          : null,
     );
   }
 }

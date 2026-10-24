@@ -78,7 +78,7 @@ class _MyListScreenState extends State<MyListScreen> {
 
   void _open(MediaItem item) {
     Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => DetailScreen(item: item)))
+        .push(DetailScreen.route(item))
         // Coming back from a detail screen is the one moment the list is most
         // likely to have changed, because removing is done from in there.
         .then((_) {

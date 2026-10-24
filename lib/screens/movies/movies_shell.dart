@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/catalog.dart';
 import '../../widgets/content_row.dart';
+import '../../widgets/continue_row.dart';
 import '../../widgets/top_bar.dart';
 import 'row_list_screen.dart';
 import 'row_specs.dart';
@@ -53,7 +54,12 @@ class _MoviesShellState extends State<MoviesShell> {
     }
     return switch (_tab) {
       0 => const RowListScreen(
-          rows: homeRows, heroSource: trendingAll, header: GenreChipBar()),
+          rows: homeRows,
+          heroSource: trendingAll,
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [GenreChipBar(), ContinueRow()],
+          )),
       1 => const RowListScreen(rows: seriesRows),
       2 => const RowListScreen(rows: movieRows),
       _myListTab => const MyListScreen(),

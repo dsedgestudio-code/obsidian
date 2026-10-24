@@ -57,13 +57,7 @@
 </head>
 <body>
   <div id="splash" aria-label="Loading Obsidian"><h1>OBSIDIAN</h1><i></i></div>
-  <script>
-    window.addEventListener('flutter-first-frame', function () {
-      var s = document.getElementById('splash');
-      s.classList.add('gone');
-      setTimeout(function () { s.remove(); }, 400);
-    });
-  </script>
+  <script src="splash.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

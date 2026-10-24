@@ -4,6 +4,7 @@ import 'dart:js_interop';
 
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:web/web.dart' as web;
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -11,6 +12,7 @@ import '../constants/app_colors.dart';
 import '../constants/app_theme.dart';
 import '../screens/youtube/youtube_home_screen.dart';
 import '../screens/youtube/youtube_search_screen.dart';
+import '../services/watch_history_service.dart';
 
 /// The app's WebView, in a browser.
 ///
@@ -48,11 +50,15 @@ class BrowserWebViewPlatform extends WebViewPlatform {
 /// silently, so neither can be fenced here; these three play sandboxed with
 /// no ad servers contacted and no pop-ups on click (checked 2026-10-19).
 ///
-/// VidCore is first because it is the only one that tells the page it is
-/// playing: its inner player posts VIDEO_PROGRESS every second, and nothing
-/// when it fails or is down. That is what lets the app move on by itself.
-/// YapGrid (faster on most titles, but silent) is the fallback; EmbedWave,
-/// which never starts without a click, is last.
+/// VidCore is first: it takes a start time (Continue Watching resumes there)
+/// and an audio language. Until October 2026 its player also posted
+/// VIDEO_PROGRESS every second, which let the app switch source by itself;
+/// on 2026-10-23 it posted nothing at all, playing or not (checked with
+/// clicks, sandboxed and not). A source that is silent while it plays cannot
+/// be told apart from one that is down, so the app now OFFERS the next
+/// source after [_offerAfter] instead of switching, and any message VidCore
+/// does send counts as playing. YapGrid is the fallback; EmbedWave, which
+/// never starts without a click, is last.
 ///
 /// Query: autoplay, and on VidCore `lang` — the app's EN/HI chips send
 /// ds_lang, which becomes VidCore's audio-language (dub) selector. None of
@@ -64,10 +70,11 @@ const _sources = [
   ('EmbedWave', 'https://embedwave.cc/embed', 'autoplay=1'),
 ];
 
-/// How long VidCore gets to start before the app moves on. Measured starts
-/// ran 12–43 s (43 s was a Game of Thrones episode), so less would abandon
-/// films that were about to play.
-const _startDeadline = Duration(seconds: 45);
+/// How long VidCore gets before the app offers the next source. Measured
+/// starts ran 12–43 s, so most films are playing by then and the offer is
+/// rarely seen; it hides itself after [_offerFor].
+const _offerAfter = Duration(seconds: 30);
+const _offerFor = Duration(seconds: 15);
 
 /// VidCore's real player lives on another host behind vidcore.org's wrapper,
 /// and only the real one posts messages. website/api/vidcore.js reads the
@@ -89,6 +96,14 @@ void warmUpFilmSources() => _vidcore();
 class _Film {
   final String type, id, tail, lang;
   const _Film(this.type, this.id, this.tail, this.lang);
+
+  /// From the tail, "/2/5" for a series. Null for a film.
+  int? get season => tail.isEmpty ? null : int.tryParse(tail.split('/')[1]);
+  int? get episode => tail.isEmpty ? null : int.tryParse(tail.split('/')[2]);
+
+  /// The same film at the app's own source [i] (Source 1/2/3), as a URL the
+  /// player screen recognises.
+  String appUrl(int i) => 'https://${_filmHosts[i]}/$type/$id$tail';
 }
 
 /// vidsrc.to/embed/tv/1399/1/2, vidlink.pro/movie/27205 and the like: which
@@ -102,11 +117,14 @@ class _Film {
   return (i, _Film(p[0], p[1], tail, uri.queryParameters['ds_lang'] ?? ''));
 }
 
-String _urlFor(int i, _Film f, {String? vidcoreBase}) {
+/// [startAt] is VidCore's documented start time, in seconds: Continue
+/// Watching resumes where the viewer left off.
+String _urlFor(int i, _Film f, {String? vidcoreBase, int? startAt}) {
   final (_, base, query) = _sources[i];
   final b = i == 0 ? (vidcoreBase ?? 'https://vidcore.org/embed') : base;
   final lang = i == 0 && f.lang.isNotEmpty ? '&lang=${f.lang}' : '';
-  return '$b/${f.type}/${f.id}${f.tail}?$query$lang';
+  final at = i == 0 && startAt != null ? '&startAt=$startAt' : '';
+  return '$b/${f.type}/${f.id}${f.tail}?$query$lang$at';
 }
 
 bool _isYoutubeSite(Uri uri) =>
@@ -138,10 +156,17 @@ class BrowserNavigationDelegate extends PlatformNavigationDelegate {
   BrowserNavigationDelegate(super.params) : super.implementation();
 
   PageEventCallback? onPageFinished;
+  UrlChangeCallback? onUrlChange;
 
   @override
   Future<void> setOnPageFinished(PageEventCallback onPageFinished) async =>
       this.onPageFinished = onPageFinished;
+
+  /// Fired when the app moved to another source by itself, with that
+  /// source's URL, so the player screen's Source chip stays true.
+  @override
+  Future<void> setOnUrlChange(UrlChangeCallback onUrlChange) async =>
+      this.onUrlChange = onUrlChange;
 
   // Navigation requests from inside a frame are invisible to the page that
   // hosts it, so these are accepted and never fire.
@@ -156,8 +181,6 @@ class BrowserNavigationDelegate extends PlatformNavigationDelegate {
   @override
   Future<void> setOnWebResourceError(WebResourceErrorCallback onWebResourceError) async {}
   @override
-  Future<void> setOnUrlChange(UrlChangeCallback onUrlChange) async {}
-  @override
   Future<void> setOnHttpAuthRequest(HttpAuthRequestCallback onHttpAuthRequest) async {}
   @override
   Future<void> setOnSSlAuthError(SslAuthErrorCallback onSslAuthError) async {}
@@ -170,14 +193,18 @@ class BrowserWebViewController extends PlatformWebViewController {
 
   final page = ValueNotifier<_Page>(const _Blank());
 
-  /// A line shown over the player when the app switched source by itself.
+  /// A line shown over the player, such as which source is now playing.
   final notice = ValueNotifier<String?>(null);
+
+  /// True while the player offers the next source.
+  final offer = ValueNotifier<bool>(false);
 
   BrowserNavigationDelegate? _delegate;
   String? _current;
   int _serial = 0;
 
-  /// The VidCore film being watched for a start, and its deadline.
+  /// The VidCore film on screen and the origin its reports come from; the
+  /// deadline runs until the first report.
   _Film? _watching;
   String? _watchOrigin;
   Timer? _deadline;
@@ -195,7 +222,19 @@ class BrowserWebViewController extends PlatformWebViewController {
         final c = _active;
         if (c == null || c._watchOrigin == null || e.origin != c._watchOrigin) return;
         final data = e.data.dartify();
-        if (data is Map && data['type'] == 'VIDEO_PROGRESS') c._started();
+        // Any message from the player means it is alive. The type is read
+        // from both shapes VidCore has used: {type: ...} and a bare string.
+        c._alive();
+        final type = data is String
+            ? data
+            : data is Map
+                ? '${data['type'] ?? data['event']}'
+                : null;
+        if (type == 'VIDEO_PROGRESS' && data is Map) {
+          c._progress(data['payload']);
+        } else if (type == 'vidcore:ended') {
+          c._ended();
+        }
       }.toJS,
     );
   }
@@ -204,20 +243,65 @@ class BrowserWebViewController extends PlatformWebViewController {
 
   void _stopWatching() {
     _deadline?.cancel();
+    _offerTimer?.cancel();
+    offer.value = false;
     _watching = null;
     _watchOrigin = null;
   }
 
-  void _started() => _stopWatching();
+  Timer? _offerTimer;
 
-  /// VidCore said nothing in time: it is down or has no copy. Move on to the
-  /// next source without making the viewer find the Source button.
-  void _giveUp() {
+  void _alive() {
+    _deadline?.cancel();
+    _offerTimer?.cancel();
+    offer.value = false;
+  }
+
+  void _offer() {
+    offer.value = true;
+    _offerTimer?.cancel();
+    _offerTimer = Timer(_offerFor, () => offer.value = false);
+  }
+
+  /// The film played to the end.
+  void _ended() {
+    final f = _watching;
+    final id = int.tryParse(f?.id ?? '');
+    if (f == null || id == null) return;
+    WatchHistoryService.instance
+        .finished(f.type, id, season: f.season, episode: f.episode);
+  }
+
+  /// A report from VidCore: it is playing, so the deadline is off, and where
+  /// it is goes to Continue Watching. Season and episode come from the
+  /// report, because VidCore's own picker can change them mid-session.
+  void _progress(Object? payload) {
+    final f = _watching;
+    final id = int.tryParse(f?.id ?? '');
+    if (f == null || id == null || payload is! Map) return;
+    if ('${payload['tmdbId']}' != f.id) return;
+    final t = payload['currentTime'], d = payload['duration'];
+    if (t is! num || d is! num) return;
+    final s = payload['season'], ep = payload['episode'];
+    WatchHistoryService.instance.progress(
+      f.type,
+      id,
+      season: s is num ? s.toInt() : f.season,
+      episode: ep is num ? ep.toInt() : f.episode,
+      seconds: t.toDouble(),
+      duration: d.toDouble(),
+    );
+  }
+
+  /// The viewer took the offer: play the same film on Source 2.
+  void _switchToNext() {
     final film = _watching;
     _stopWatching();
     if (film == null) return;
-    _say('Source 1 did not start — switched to Source 2 automatically');
+    _say('Switched to Source 2');
+    _current = film.appUrl(1);
     page.value = _Frame(_urlFor(1, film), ++_serial, sandboxed: true);
+    _delegate?.onUrlChange?.call(UrlChange(url: _current));
   }
 
   void _say(String text) {
@@ -248,12 +332,18 @@ class BrowserWebViewController extends PlatformWebViewController {
     final (i, f) = film;
     final base = i == 0 ? await _vidcore() : null;
     if (_current != url) return; // superseded while resolving
-    final target = _urlFor(i, f, vidcoreBase: base);
+    final id = int.tryParse(f.id);
+    final target = _urlFor(i, f,
+        vidcoreBase: base,
+        startAt: id == null
+            ? null
+            : WatchHistoryService.instance.resumeAt(f.type, id,
+                season: f.season, episode: f.episode));
     if (i == 0 && base != null) {
       _active = this;
       _watching = f;
       _watchOrigin = Uri.parse(base).origin;
-      _deadline = Timer(_startDeadline, _giveUp);
+      _deadline = Timer(_offerAfter, _offer);
     }
     page.value = _Frame(target, ++_serial, sandboxed: true);
   }
@@ -340,6 +430,7 @@ class BrowserWebViewWidget extends PlatformWebViewWidget {
             children: [
               _frame(c, page),
               _notice(c),
+              _offer(c),
             ],
           ),
       },
@@ -372,6 +463,54 @@ class BrowserWebViewWidget extends PlatformWebViewWidget {
                       child: Text(text,
                           style: AppText.body(
                               size: 12.5, weight: 600, color: AppColors.white)),
+                    ),
+                  ),
+                ),
+              ),
+      );
+
+  /// "Not playing?" with one tap to the next source. It sits over the
+  /// frame, so it needs PointerInterceptor to get the click, not the player.
+  Widget _offer(BrowserWebViewController c) => ValueListenableBuilder<bool>(
+        valueListenable: c.offer,
+        builder: (context, on, _) => !on
+            ? const SizedBox.shrink()
+            : Positioned(
+                left: 0,
+                right: 0,
+                top: 72,
+                child: Center(
+                  child: PointerInterceptor(
+                    child: GestureDetector(
+                      onTap: c._switchToNext,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xD9000000),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.red),
+                          ),
+                          child: Text.rich(
+                            TextSpan(children: [
+                              const TextSpan(text: 'Not playing?   '),
+                              TextSpan(
+                                text: 'Switch to Source 2  →',
+                                style: AppText.body(
+                                    size: 12.5,
+                                    weight: 700,
+                                    color: AppColors.red),
+                              ),
+                            ]),
+                            style: AppText.body(
+                                size: 12.5,
+                                weight: 600,
+                                color: AppColors.white),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

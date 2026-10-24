@@ -193,9 +193,7 @@ class _SearchScreenState extends State<SearchScreen> {
             itemCount: items.length,
             itemBuilder: (context, i) => PosterTile(
               item: items[i],
-              onSelect: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => DetailScreen(item: items[i])),
-              ),
+              onSelect: () => Navigator.of(context).push(DetailScreen.route(items[i])),
             ),
           ),
         ),

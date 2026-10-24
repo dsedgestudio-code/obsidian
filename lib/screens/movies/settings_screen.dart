@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
@@ -6,6 +7,7 @@ import '../../constants/app_theme.dart';
 import '../../services/launcher_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/tmdb_service.dart';
+import '../../services/watch_history_service.dart';
 import '../../services/yt_repository.dart';
 import '../../services/youtube_data_service.dart';
 import 'device_scan_screen.dart';
@@ -266,6 +268,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: AppText.body(size: 11)),
         const SizedBox(height: 18),
 
+        // In a browser there are no keys to set and no TV to manage: those
+        // tools stay in the TV/phone app, and a visitor sees only what is
+        // theirs to change.
+        if (!kIsWeb) ...[
         _section('Keys'),
         _card(
           child: Column(
@@ -304,6 +310,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
 
         const SizedBox(height: 16),
+        ],
         _section('Playback'),
         _card(
           child: Column(
@@ -312,10 +319,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: 'Subtitle language',
                 value: _settings.preferredAudioLanguage,
                 ok: true,
-                subtitle:
-                    'Default for new titles, substituted as {lang}. On vidsrc '
-                    'it goes in ds_lang={lang}, which sets subtitles — vidsrc '
-                    'has no dubbed-audio parameter. Use en or hi.',
+                subtitle: kIsWeb
+                    ? 'Asked of the player for new titles. en or hi.'
+                    : 'Default for new titles, substituted as {lang}. On vidsrc '
+                        'it goes in ds_lang={lang}, which sets subtitles — vidsrc '
+                        'has no dubbed-audio parameter. Use en or hi.',
                 onTap: () => _edit(
                   title: 'Preferred subtitle language',
                   hint: 'en',
@@ -345,6 +353,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onSave: _settings.setWatchRegion,
                 ),
               ),
+              if (!kIsWeb) ...[
               const Divider(color: Colors.white12, height: 24),
               _ActionTile(
                 icon: Icons.travel_explore_rounded,
@@ -355,6 +364,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'be wrong here.',
                 onTap: _detectProviders,
               ),
+              ],
             ],
           ),
         ),
@@ -364,6 +374,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _card(
           child: Column(
             children: [
+              _ActionTile(
+                icon: Icons.history_rounded,
+                label: 'Clear Continue Watching',
+                subtitle: 'Forgets what you have played and where you '
+                    'stopped. My List is kept.',
+                onTap: () {
+                  WatchHistoryService.instance.clear();
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Continue Watching cleared')));
+                },
+              ),
+              const Divider(color: Colors.white12, height: 24),
+              if (!kIsWeb) ...[
               _row('Cached TMDB responses',
                   '${TmdbService.instance.cachedEntries}'),
 
@@ -417,6 +440,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     )),
               ),
               const Divider(color: Colors.white12, height: 24),
+              ],
               _ActionTile(
                 icon: Icons.cleaning_services_rounded,
                 label: 'Clear cache',
@@ -427,6 +451,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        if (!kIsWeb) ...[
         const SizedBox(height: 16),
         _section('System'),
         _card(
@@ -473,6 +498,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        ],
         const SizedBox(height: 16),
         _section('About'),
         _card(
@@ -481,13 +507,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               _row('App version', 'v1.0.0'),
               const Divider(color: Colors.white12, height: 20),
-              _row('Target', 'Android 9 · API 28'),
+              _row('Target', kIsWeb ? 'Web browser' : 'Android 9 · API 28'),
               const SizedBox(height: 12),
               Text(
-                'Catalogue data from TMDB. YouTube browsing uses the YouTube '
-                'Data API and playback uses the official IFrame player, both '
-                'inside this app. Movie playback uses the source you configure '
-                'above.',
+                kIsWeb
+                    ? 'Catalogue data from TMDB. Films and series play from '
+                        'three sources, tried in turn when one does not start.'
+                    : 'Catalogue data from TMDB. YouTube browsing uses the YouTube '
+                        'Data API and playback uses the official IFrame player, both '
+                        'inside this app. Movie playback uses the source you configure '
+                        'above.',
                 style: AppText.body(size: 11.5, height: 1.6),
               ),
             ],
