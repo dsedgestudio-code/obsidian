@@ -15,6 +15,7 @@ import '../../services/my_list_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/watch_history_service.dart';
 import '../../models/yt_video.dart';
+import '../../widgets/content_row.dart';
 import '../../widgets/media_card.dart';
 import '../../widgets/skeleton.dart';
 import '../youtube/youtube_player_screen.dart';
@@ -37,9 +38,9 @@ class DetailScreen extends StatefulWidget {
   /// The route every title page opens with. Its name is the page's address
   /// in a browser (/title/tv/1399); Android ignores it.
   static Route<void> route(MediaItem item) => MaterialPageRoute(
-        settings: RouteSettings(name: TitleLinks.path(item.mediaType, item.id)),
-        builder: (_) => DetailScreen(item: item),
-      );
+    settings: RouteSettings(name: TitleLinks.path(item.mediaType, item.id)),
+    builder: (_) => DetailScreen(item: item),
+  );
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -124,16 +125,21 @@ class _DetailScreenState extends State<DetailScreen> {
     if (!_episodeScroll.hasClients) return;
     final p = _episodeScroll.position;
     _episodeScroll.jumpTo(
-        ((_episode - 1) * 160.0 - 20).clamp(0.0, p.maxScrollExtent));
+      ((_episode - 1) * 160.0 - 20).clamp(0.0, p.maxScrollExtent),
+    );
   }
 
   /// The Play label names what will play, so a restored episode is never a
   /// surprise.
   String get _playLabel {
     final item = widget.item;
-    final resume = WatchHistoryService.instance.resumeAt(
-            item.mediaType, item.id,
-            season: _season, episode: _episode) !=
+    final resume =
+        WatchHistoryService.instance.resumeAt(
+          item.mediaType,
+          item.id,
+          season: _season,
+          episode: _episode,
+        ) !=
         null;
     final verb = resume ? '▶  Resume' : '▶  Play';
     return item.isTv && !_viaMiruro(item)
@@ -169,8 +175,7 @@ class _DetailScreenState extends State<DetailScreen> {
         .then((v) {
           if (!mounted) return;
           setState(() => _episodes[season] = v);
-          WidgetsBinding.instance
-              .addPostFrameCallback((_) => _revealEpisode());
+          WidgetsBinding.instance.addPostFrameCallback((_) => _revealEpisode());
         })
         // The number pills remain, so a failed call costs only the names.
         .catchError((_) {});
@@ -213,28 +218,28 @@ class _DetailScreenState extends State<DetailScreen> {
     );
     Navigator.of(context)
         .push(
-      MaterialPageRoute(
-        builder: (_) => PlayerScreen(
-          mediaId: item.id,
-          title: item.title,
-          isTv: item.isTv,
-          season: _season,
-          episode: _episode,
-          lang: _lang,
-          // vidsrc said it has no copy, so start on the first backup.
-          source: _onVidsrc == false ? 1 : 0,
-        ),
-      ),
-    )
+          MaterialPageRoute(
+            builder: (_) => PlayerScreen(
+              mediaId: item.id,
+              title: item.title,
+              isTv: item.isTv,
+              season: _season,
+              episode: _episode,
+              lang: _lang,
+              // vidsrc said it has no copy, so start on the first backup.
+              source: _onVidsrc == false ? 1 : 0,
+            ),
+          ),
+        )
         // The player may have moved on to the next episode by itself.
         .then((_) {
-      if (!mounted) return;
-      if (_applySaved()) {
-        _selectionChanged();
-      } else {
-        setState(() {}); // the Play label may now say Resume
-      }
-    });
+          if (!mounted) return;
+          if (_applySaved()) {
+            _selectionChanged();
+          } else {
+            setState(() {}); // the Play label may now say Resume
+          }
+        });
   }
 
   /// Anime plays on Miruro in the app. A browser cannot show Miruro inside a
@@ -367,8 +372,9 @@ class _DetailScreenState extends State<DetailScreen> {
     // Never taller than the backdrop's own 16:9. On a phone held upright 42%
     // of the height is nearly a square, and covering a square with a wide
     // picture crops it to a blown-up middle.
-    final height =
-        (size.height * 0.42).clamp(0.0, size.width * 9 / 16).toDouble();
+    final height = (size.height * 0.42)
+        .clamp(0.0, size.width * 9 / 16)
+        .toDouble();
     final url = backdropUrl(item.backdropPath) ?? posterUrl(item.posterPath);
     return SizedBox(
       height: height,
@@ -535,8 +541,12 @@ class _DetailScreenState extends State<DetailScreen> {
             _PlayButton(
               label: 'Open on Miruro (sub/dub)',
               filled: false,
-              onPressed: () => openInNewTab(animeSearchTemplate.replaceAll(
-                  '{title}', Uri.encodeComponent(item.title))),
+              onPressed: () => openInNewTab(
+                animeSearchTemplate.replaceAll(
+                  '{title}',
+                  Uri.encodeComponent(item.title),
+                ),
+              ),
             ),
           ],
           if (_onVidsrc == false && !_viaMiruro(item)) ...[
@@ -579,53 +589,57 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
         SizedBox(
           height: 128,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: d.cast.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, i) {
-              final c = d.cast[i];
-              return SizedBox(
-                width: 74,
-                child: Column(
-                  children: [
-                    ClipOval(
-                      child: SizedBox(
-                        width: 60,
-                        height: 60,
-                        child: c.profilePath == null
-                            ? const ColoredBox(color: AppColors.shimmerBase)
-                            : CachedNetworkImage(
-                                imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-                                imageUrl: profileUrl(c.profilePath)!,
-                                fit: BoxFit.cover,
-                                memCacheWidth: 140,
-                                placeholder: (_, __) => const ColoredBox(
-                                  color: AppColors.shimmerBase,
+          child: RowArrows(
+            builder: (scroll) => ListView.separated(
+              controller: scroll,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: d.cast.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) {
+                final c = d.cast[i];
+                return SizedBox(
+                  width: 74,
+                  child: Column(
+                    children: [
+                      ClipOval(
+                        child: SizedBox(
+                          width: 60,
+                          height: 60,
+                          child: c.profilePath == null
+                              ? const ColoredBox(color: AppColors.shimmerBase)
+                              : CachedNetworkImage(
+                                  imageRenderMethodForWeb:
+                                      ImageRenderMethodForWeb.HttpGet,
+                                  imageUrl: profileUrl(c.profilePath)!,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 140,
+                                  placeholder: (_, __) => const ColoredBox(
+                                    color: AppColors.shimmerBase,
+                                  ),
+                                  errorWidget: (_, __, ___) => const ColoredBox(
+                                    color: AppColors.shimmerBase,
+                                  ),
                                 ),
-                                errorWidget: (_, __, ___) => const ColoredBox(
-                                  color: AppColors.shimmerBase,
-                                ),
-                              ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      c.name,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.body(
-                        size: 9,
-                        height: 1.3,
-                        color: AppColors.white,
+                      const SizedBox(height: 6),
+                      Text(
+                        c.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.body(
+                          size: 9,
+                          height: 1.3,
+                          color: AppColors.white,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -646,15 +660,21 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
         SizedBox(
           height: Layout.cardHeight(MediaQuery.sizeOf(context).width),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: d.similar.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => MediaCard(
-              item: d.similar[i],
-              onSelect: () => Navigator.of(context)
-                  .pushReplacement(DetailScreen.route(d.similar[i])),
+          child: RowArrows(
+            builder: (scroll) => ListView.separated(
+              controller: scroll,
+              scrollDirection: Axis.horizontal,
+              // A focused card grows; the row must not cut it.
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: d.similar.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => MediaCard(
+                item: d.similar[i],
+                onSelect: () => Navigator.of(
+                  context,
+                ).pushReplacement(DetailScreen.route(d.similar[i])),
+              ),
             ),
           ),
         ),
@@ -999,16 +1019,19 @@ class _SeasonPicker extends StatelessWidget {
         const SizedBox(height: 10),
         SizedBox(
           height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: seasons.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => _Pill(
-              label: '${seasons[i].seasonNumber}',
-              selected: seasons[i].seasonNumber == season,
-              // Changing season resets to episode 1 — episode 9 of a season
-              // with 6 episodes is a guaranteed dead link.
-              onTap: () => onChanged(seasons[i].seasonNumber, 1),
+          child: RowArrows(
+            builder: (scroll) => ListView.separated(
+              controller: scroll,
+              scrollDirection: Axis.horizontal,
+              itemCount: seasons.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _Pill(
+                label: '${seasons[i].seasonNumber}',
+                selected: seasons[i].seasonNumber == season,
+                // Changing season resets to episode 1 — episode 9 of a season
+                // with 6 episodes is a guaranteed dead link.
+                onTap: () => onChanged(seasons[i].seasonNumber, 1),
+              ),
             ),
           ),
         ),
@@ -1018,29 +1041,35 @@ class _SeasonPicker extends StatelessWidget {
         if (episodes case final eps? when eps.isNotEmpty)
           SizedBox(
             height: 116,
-            child: ListView.separated(
+            child: RowArrows(
               controller: episodeScroll,
-              scrollDirection: Axis.horizontal,
-              itemCount: eps.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _EpisodeCard(
-                episode: eps[i],
-                selected: eps[i].number == episode,
-                onTap: () => onChanged(season, eps[i].number),
+              builder: (scroll) => ListView.separated(
+                controller: scroll,
+                scrollDirection: Axis.horizontal,
+                itemCount: eps.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => _EpisodeCard(
+                  episode: eps[i],
+                  selected: eps[i].number == episode,
+                  onTap: () => onChanged(season, eps[i].number),
+                ),
               ),
             ),
           )
         else
           SizedBox(
             height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _current.episodeCount,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => _Pill(
-                label: '${i + 1}',
-                selected: i + 1 == episode,
-                onTap: () => onChanged(season, i + 1),
+            child: RowArrows(
+              builder: (scroll) => ListView.separated(
+                controller: scroll,
+                scrollDirection: Axis.horizontal,
+                itemCount: _current.episodeCount,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => _Pill(
+                  label: '${i + 1}',
+                  selected: i + 1 == episode,
+                  onTap: () => onChanged(season, i + 1),
+                ),
               ),
             ),
           ),

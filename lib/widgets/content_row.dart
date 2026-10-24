@@ -195,14 +195,19 @@ class _RowMessage extends StatelessWidget {
 /// required to use a row on a remote.
 class RowArrows extends StatefulWidget {
   final Widget Function(ScrollController scroll) builder;
-  const RowArrows({super.key, required this.builder});
+
+  /// For a row its owner also scrolls (the episode strip jumps to the
+  /// selected episode). Left to the owner to dispose.
+  final ScrollController? controller;
+
+  const RowArrows({super.key, required this.builder, this.controller});
 
   @override
   State<RowArrows> createState() => _RowArrowsState();
 }
 
 class _RowArrowsState extends State<RowArrows> {
-  final ScrollController _scroll = ScrollController();
+  late final ScrollController _scroll = widget.controller ?? ScrollController();
   bool _canLeft = false;
   bool _canRight = false;
 
@@ -215,7 +220,7 @@ class _RowArrowsState extends State<RowArrows> {
   @override
   void dispose() {
     _scroll.removeListener(_update);
-    _scroll.dispose();
+    if (widget.controller == null) _scroll.dispose();
     super.dispose();
   }
 
