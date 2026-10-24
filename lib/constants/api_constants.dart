@@ -128,5 +128,10 @@ const List<(String, String, String, List<String>)> backupSources = [
   ),
 ];
 
+/// How many film sources the browser build has (lib/web/browser_webview.dart
+/// maps the app's sources onto its own). The player's Source chip counts
+/// these in a browser instead of the TV's three.
+const int browserSourceCount = 2;
+
 /// vidsrc's own catalogue lookup: {"status_code":404} when it has no copy.
 const String vidsrcDataHost = 'data.vidsrc.sh';

@@ -45,36 +45,36 @@ class BrowserWebViewPlatform extends WebViewPlatform {
       BrowserWebViewWidget(params);
 }
 
-/// The app's three film sources, by position (Source 1/2/3), and what each
-/// becomes in a browser. vidsrc refuses to play sandboxed and VidLink fails
-/// silently, so neither can be fenced here; these three play sandboxed with
-/// no ad servers contacted and no pop-ups on click (checked 2026-10-19).
+/// The film sources in a browser, by position (Source 1/2), standing in for
+/// the app's. vidsrc refuses to play sandboxed and VidLink fails silently,
+/// so neither can be fenced here; these play sandboxed with no pop-ups.
+/// [browserSourceCount] in api_constants.dart must match the list.
 ///
-/// YapGrid is first: the owner's choice on 2026-10-23, for its player's
-/// look, knowing it streamed at 480p where VidCore reached 1080p (measured
-/// the same day). VidCore is second: it takes a start time (Continue
-/// Watching resumes there) and an audio language. Until October 2026 its player also posted
+/// Measured on 2026-10-23 with six Hindi films: VidCore started 4, in 3–4 s,
+/// at up to 1080p; YapGrid 3, at 480p, and often showed "temporarily down";
+/// EmbedWave none, with a captcha and stutter, so it was dropped.
+///
+/// VidCore is first. It takes a start time (Continue Watching resumes
+/// there) and an audio language. Until October 2026 its player also posted
 /// VIDEO_PROGRESS every second, which let the app switch source by itself;
 /// on 2026-10-23 it posted nothing at all, playing or not (checked with
 /// clicks, sandboxed and not). A source that is silent while it plays cannot
 /// be told apart from one that is down, so the app now OFFERS the next
 /// source after [_offerAfter] instead of switching, and any message VidCore
-/// does send counts as playing; the offer goes back to YapGrid. EmbedWave,
-/// which never starts without a click, is last.
+/// does send counts as playing; the offer goes to YapGrid.
 ///
 /// Query: autoplay, and on VidCore `lang` — the app's EN/HI chips send
 /// ds_lang, which becomes VidCore's audio-language (dub) selector. None of
-/// the three takes a quality parameter; VidCore adapts quality itself.
+/// them takes a quality parameter; VidCore adapts quality itself.
 const _filmHosts = ['vidsrc.to', 'vidlink.pro', 'vidfast.pro'];
 const _sources = [
-  ('YapGrid', 'https://yapgrid.com/embed', 'autoplay=1'),
   ('VidCore', '', 'autoplay=true'), // base resolved at run time, see below
-  ('EmbedWave', 'https://embedwave.cc/embed', 'autoplay=1'),
+  ('YapGrid', 'https://yapgrid.com/embed', 'autoplay=1'),
 ];
 
 /// VidCore's position in [_sources], and where its "Not playing?" offer goes.
-const _vidcoreAt = 1;
-const _offerTo = 0;
+const _vidcoreAt = 0;
+const _offerTo = 1;
 
 /// How long VidCore gets before the app offers the next source. Measured
 /// starts ran 12–43 s, so most films are playing by then and the offer is
@@ -335,7 +335,8 @@ class BrowserWebViewController extends PlatformWebViewController {
       page.value = _Frame(url, ++_serial);
       return;
     }
-    final (i, f) = film;
+    final (asked, f) = film;
+    final i = asked.clamp(0, _sources.length - 1);
     final base = i == _vidcoreAt ? await _vidcore() : null;
     if (_current != url) return; // superseded while resolving
     final id = int.tryParse(f.id);

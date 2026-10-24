@@ -62,9 +62,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late String _lang =
       widget.lang ?? SettingsService.instance.preferredAudioLanguage;
 
-  late int _source = widget.source;
+  /// The browser has its own, shorter list of sources.
+  static final int _sourceCount =
+      kIsWeb ? browserSourceCount : backupSources.length + 1;
+
+  late int _source = widget.source.clamp(0, _sourceCount - 1);
   void _nextSource() {
-    setState(() => _source = (_source + 1) % (backupSources.length + 1));
+    setState(() => _source = (_source + 1) % _sourceCount);
     _reload();
   }
 
@@ -406,7 +410,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       // one of ours could not know what theirs had switched to.
                       // Cycles vidsrc → backups → vidsrc.
                       _chip(
-                        'Source ${_source + 1}/${backupSources.length + 1}',
+                        'Source ${_source + 1}/$_sourceCount',
                         onTap: _nextSource,
                       ),
                       const SizedBox(width: 10),
