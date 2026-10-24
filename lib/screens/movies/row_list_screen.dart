@@ -9,6 +9,7 @@ import '../../widgets/hero_banner.dart';
 import '../../web/title_links.dart';
 import 'detail_screen.dart';
 import 'genre_screen.dart';
+import '../../services/friendly_error.dart';
 
 /// Home, Series and Movies are the same screen with different row lists and a
 /// hero on one of them. Three near-identical files would be the same file three
@@ -125,7 +126,7 @@ class _HeroState extends State<_Hero> {
         if (snap.hasError) {
           return SizedBox(
             height: height,
-            child: _HeroError(error: '${snap.error}'),
+            child: _HeroError(error: friendlyError(snap.error)),
           );
         }
         return HeroBanner(

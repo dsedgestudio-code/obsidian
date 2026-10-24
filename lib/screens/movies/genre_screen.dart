@@ -10,6 +10,7 @@ import '../../widgets/skeleton.dart';
 import '../../widgets/top_bar.dart';
 import 'detail_screen.dart';
 import 'search_screen.dart';
+import '../../services/friendly_error.dart';
 
 /// The full, paginated catalogue behind a row or a genre chip.
 ///
@@ -181,7 +182,7 @@ class _CatalogState extends State<_Catalog> {
         _done = items.isEmpty || next >= 500; // TMDB rejects page > 500
       });
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = friendlyError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

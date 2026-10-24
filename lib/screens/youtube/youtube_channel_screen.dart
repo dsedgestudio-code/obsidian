@@ -12,6 +12,7 @@ import '../../services/yt_repository.dart';
 import '../../widgets/youtube/yt_chrome.dart';
 import 'youtube_home_screen.dart';
 import 'youtube_player_screen.dart';
+import '../../services/friendly_error.dart';
 
 class YoutubeChannelScreen extends StatefulWidget {
   final String channelId;
@@ -61,9 +62,7 @@ class _YoutubeChannelScreenState extends State<YoutubeChannelScreen> {
                   }
                   if (snap.hasError) {
                     return YtErrorState(
-                      message: '${snap.error}\n\n'
-                          'Channel pages come from Piped only, so this fails '
-                          'when no instance is reachable.',
+                      message: friendlyError(snap.error),
                       onRetry: () => setState(_load),
                     );
                   }

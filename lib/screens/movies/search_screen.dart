@@ -15,6 +15,7 @@ import '../../models/media_item.dart';
 import '../../services/tmdb_service.dart';
 import '../../widgets/skeleton.dart';
 import 'detail_screen.dart';
+import '../../services/friendly_error.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -128,7 +129,7 @@ class _SearchScreenState extends State<SearchScreen> {
       builder: (context, snap) {
         final loading = snap.connectionState != ConnectionState.done;
 
-        if (snap.hasError && _local.isEmpty) return _message('${snap.error}');
+        if (snap.hasError && _local.isEmpty) return _message(friendlyError(snap.error));
 
         final remote = snap.data ?? const <MediaItem>[];
         final merged = _merge(_local, remote, remoteLoading: loading);

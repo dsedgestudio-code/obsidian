@@ -50,7 +50,8 @@ class InnertubeService {
         )
         .timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) {
-      throw InnertubeException('YouTube returned ${res.statusCode}.');
+      throw const InnertubeException(
+          'YouTube is not answering right now. Try again in a moment.');
     }
     return jsonDecode(res.body) as Map<String, dynamic>;
   }

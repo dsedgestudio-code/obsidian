@@ -22,6 +22,7 @@ import '../youtube/youtube_web_screen.dart';
 import 'player_screen.dart';
 import '../../web/open_tab.dart';
 import '../../web/title_links.dart';
+import '../../services/friendly_error.dart';
 
 /// The whole screen is ONE request.
 ///
@@ -296,7 +297,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 return const DetailSkeleton();
               }
               if (snap.hasError) {
-                return _error('${snap.error}');
+                return _error(friendlyError(snap.error));
               }
               return _content(snap.data!);
             },

@@ -12,6 +12,7 @@ import '../../constants/yt_theme.dart';
 import '../../models/yt_video.dart';
 import '../../services/youtube_data_service.dart';
 import '../../widgets/youtube/yt_chrome.dart';
+import '../../services/friendly_error.dart';
 
 /// Playback via YouTube's own embed, in a full-screen WebView.
 ///
@@ -128,7 +129,7 @@ class _YoutubePlayerScreenState extends State<YoutubePlayerScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = '$e';
+          _error = friendlyError(e);
         });
       }
     }

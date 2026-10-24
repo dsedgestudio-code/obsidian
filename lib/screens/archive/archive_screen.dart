@@ -12,6 +12,7 @@ import '../../constants/app_theme.dart';
 import '../../services/archive_service.dart';
 import '../../widgets/skeleton.dart';
 import 'obsidian_player.dart';
+import '../../services/friendly_error.dart';
 
 const Color kArchiveGold = Color(0xFFE0A32E);
 
@@ -105,7 +106,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      _toast('$e');
+      _toast(friendlyError(e));
     }
   }
 
@@ -142,7 +143,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
                   if (merged.isEmpty) {
                     if (loading) return const GridSkeleton(aspectRatio: 0.72);
-                    if (snap.hasError) return _message('${snap.error}');
+                    if (snap.hasError) return _message(friendlyError(snap.error));
                     return _message('Nothing found.');
                   }
                   return _grid(merged);

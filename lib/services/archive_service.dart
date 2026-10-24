@@ -118,8 +118,8 @@ class ArchiveService {
   Future<List<ArchiveFilm>> _fetch(Uri uri) async {
     final res = await http.get(uri).timeout(const Duration(seconds: 25));
     if (res.statusCode != 200) {
-      throw ArchiveException('Internet Archive request failed '
-          '(${res.statusCode}).');
+      throw const ArchiveException('The Internet Archive is not answering '
+          'right now. Try again in a moment.');
     }
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final docs = ((json['response']?['docs'] ?? const []) as List)
@@ -157,7 +157,7 @@ class ArchiveService {
         .get(Uri.https(_host, '/metadata/$identifier'))
         .timeout(const Duration(seconds: 25));
     if (res.statusCode != 200) {
-      throw ArchiveException('Could not read this item (${res.statusCode}).');
+      throw const ArchiveException('This film could not be opened. Try another.');
     }
 
     final json = jsonDecode(res.body) as Map<String, dynamic>;

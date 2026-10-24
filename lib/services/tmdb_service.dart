@@ -88,6 +88,7 @@ class TmdbService {
         401 => 'TMDB rejected the API key. Check it in Settings.',
         404 => 'That title is not on TMDB.',
         429 => 'TMDB rate limit hit. Wait a moment.',
+        >= 500 => 'The film catalogue is not answering right now. Try again in a moment.',
         _ => 'TMDB request failed ($status).',
       };
 

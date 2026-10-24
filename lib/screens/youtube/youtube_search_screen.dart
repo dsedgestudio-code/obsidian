@@ -9,6 +9,7 @@ import '../../widgets/youtube/yt_chrome.dart';
 import 'youtube_channel_screen.dart';
 import 'youtube_home_screen.dart';
 import 'youtube_player_screen.dart';
+import '../../services/friendly_error.dart';
 
 class YoutubeSearchScreen extends StatefulWidget {
   /// Run this search on open — Movies uses it for titles no source carries.
@@ -175,7 +176,7 @@ class _YoutubeSearchScreenState extends State<YoutubeSearchScreen> {
         }
         if (snap.hasError) {
           return YtErrorState(
-            message: '${snap.error}',
+            message: friendlyError(snap.error),
             onRetry: () => _runNow(_query),
           );
         }

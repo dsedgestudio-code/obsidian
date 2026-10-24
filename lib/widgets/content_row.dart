@@ -8,6 +8,7 @@ import '../models/media_item.dart';
 import '../services/tmdb_service.dart';
 import 'media_card.dart';
 import 'skeleton.dart';
+import '../services/friendly_error.dart';
 
 /// Declarative description of one row. The [path] doubles as the cache key, so
 /// it must be a constant string per row — that is why these live in row_specs.dart
@@ -131,7 +132,7 @@ class _ContentRowState extends State<ContentRow> {
                     Positioned.fill(
                       child: ColoredBox(
                         color: AppColors.black.withValues(alpha: 0.72),
-                        child: _RowMessage(message: '${snap.error}'),
+                        child: _RowMessage(message: friendlyError(snap.error)),
                       ),
                     ),
                   ],

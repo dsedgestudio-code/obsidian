@@ -14,6 +14,7 @@ import 'device_scan_screen.dart';
 import 'optimizer_screen.dart';
 import 'sentinel_screen.dart';
 import 'diagnostics_screen.dart';
+import '../../services/friendly_error.dart';
 
 /// Everything here used to require editing Dart and rebuilding an APK. On a TV
 /// you sideload over USB that is a miserable loop, so the values that actually
@@ -163,7 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      _toast('$e');
+      _toast(friendlyError(e));
     }
   }
 

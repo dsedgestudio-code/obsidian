@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_theme.dart';
 import '../../services/audio_boost.dart';
+import '../../services/friendly_error.dart';
 
 /// Obsidian's own player.
 ///
@@ -92,7 +93,7 @@ class _ObsidianPlayerState extends State<ObsidianPlayer> {
       if (mounted) setState(() {});
       _scheduleHide();
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not play this file.\n$e');
+      if (mounted) setState(() => _error = 'Could not play this file.\n${friendlyError(e)}');
     }
   }
 

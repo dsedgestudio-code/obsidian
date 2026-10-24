@@ -94,6 +94,12 @@ class ContinueRow extends StatelessWidget {
         SnackBar(
           backgroundColor: const Color(0xFF161616),
           behavior: SnackBarBehavior.floating,
+          // A snack bar with an action stays up until closed unless told
+          // otherwise; this one should go by itself.
+          persist: false,
+          duration: const Duration(seconds: 5),
+          showCloseIcon: true,
+          closeIconColor: AppColors.textSecondary,
           content: Text(
             '${entry.item.title} removed from Continue Watching',
             style: AppText.body(size: 12.5, color: AppColors.white),

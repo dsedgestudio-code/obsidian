@@ -8,6 +8,7 @@ import '../../widgets/youtube/yt_video_card.dart';
 import 'youtube_channel_screen.dart';
 import 'youtube_player_screen.dart';
 import 'youtube_search_screen.dart';
+import '../../services/friendly_error.dart';
 
 class YoutubeHomeScreen extends StatefulWidget {
   const YoutubeHomeScreen({super.key});
@@ -87,7 +88,7 @@ class _YoutubeHomeScreenState extends State<YoutubeHomeScreen> {
                   }
                   if (snap.hasError) {
                     return YtErrorState(
-                      message: '${snap.error}',
+                      message: friendlyError(snap.error),
                       onRetry: () => setState(_load),
                     );
                   }

@@ -95,10 +95,12 @@ class PipedService {
       }
     }
 
+    // The underlying error is for the log; the viewer gets what it means.
+    debugPrint('Piped: $firstError');
     throw PipedException(
       sawServerError
-          ? 'No Piped instance could extract this video.\n$firstError'
-          : 'No Piped instance responded.\n$firstError',
+          ? 'This video could not be loaded. Try another, or try again later.'
+          : 'YouTube could not be reached right now. Try again in a moment.',
     );
   }
 

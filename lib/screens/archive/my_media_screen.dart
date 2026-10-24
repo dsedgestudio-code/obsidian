@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_theme.dart';
 import 'obsidian_player.dart';
+import '../../services/friendly_error.dart';
 
 const Color kMediaBlue = Color(0xFF3B7DD8);
 
@@ -91,7 +92,7 @@ class _MyMediaScreenState extends State<MyMediaScreen> {
         _play(uri.toString(), file.name, PlayerSource.contentUri);
       }
     } catch (e) {
-      if (mounted) _toast('Could not open that file.\n$e');
+      if (mounted) _toast('Could not open that file.\n${friendlyError(e)}');
     } finally {
       if (mounted) setState(() => _picking = false);
     }
