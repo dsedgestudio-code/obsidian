@@ -134,7 +134,7 @@ const List<RowSpec> movieRows = [
 /// studios rather than networks. So the movie row here filters by where a title
 /// can be WATCHED, which is the honest claim, while the series row can genuinely
 /// say "Originals".
-List<RowSpec> providerRows(String provider, int id) => [
+List<RowSpec> providerRows(String provider, String id) => [
       RowSpec('$provider Movies',
           '/discover/movie?with_watch_providers=$id&watch_region=${SettingsService.instance.watchRegion}',
           fallbackType: 'movie'),

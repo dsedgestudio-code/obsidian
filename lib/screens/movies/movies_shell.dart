@@ -5,10 +5,10 @@ import '../../constants/app_colors.dart';
 import '../../constants/catalog.dart';
 import '../../widgets/content_row.dart';
 import '../../widgets/continue_row.dart';
+import '../../widgets/genre_row.dart';
 import '../../widgets/top_bar.dart';
 import 'row_list_screen.dart';
 import 'row_specs.dart';
-import 'genre_screen.dart';
 import 'my_list_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
@@ -58,7 +58,7 @@ class _MoviesShellState extends State<MoviesShell> {
           heroSource: trendingAll,
           header: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [GenreChipBar(), ContinueRow()],
+            children: [ContinueRow(), GenreRow()],
           )),
       1 => const RowListScreen(rows: seriesRows),
       2 => const RowListScreen(rows: movieRows),

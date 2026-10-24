@@ -103,11 +103,17 @@ class _ProviderChipState extends State<ProviderChip>
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          // An outline at rest and a red fill when chosen: the old tinted
+          // fill made every chip read as half-selected.
           decoration: BoxDecoration(
-            color: selected ? AppColors.red : AppColors.surface45.withValues(alpha: 0.18),
+            color: selected ? AppColors.red : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: _focused ? AppColors.white : Colors.transparent,
+              color: _focused
+                  ? AppColors.white
+                  : selected
+                      ? AppColors.red
+                      : AppColors.white.withValues(alpha: 0.18),
               width: 1.5,
             ),
           ),
@@ -115,10 +121,13 @@ class _ProviderChipState extends State<ProviderChip>
             widget.label,
             style: AppText.body(
               size: 11,
-              weight: selected ? 700 : 500,
-              color: enabled
-                  ? (selected ? AppColors.white : AppColors.textSecondary)
-                  : AppColors.textSecondary.withValues(alpha: 0.35),
+              weight: selected ? 700 : 600,
+              letterSpacing: 0.3,
+              color: !enabled
+                  ? AppColors.textSecondary.withValues(alpha: 0.35)
+                  : selected || _focused
+                      ? AppColors.white
+                      : AppColors.textSecondary,
             ),
           ),
         ),

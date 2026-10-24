@@ -187,6 +187,8 @@ class _ContentRowState extends State<ContentRow> {
                   ListView.separated(
                     controller: _scroll,
                     scrollDirection: Axis.horizontal,
+                    // A focused card grows; the row must not cut it.
+                    clipBehavior: Clip.none,
                     padding: EdgeInsets.symmetric(horizontal: gutter),
                     itemCount: items.length,
                     separatorBuilder: (_, __) => SizedBox(width: gap),

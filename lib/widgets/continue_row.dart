@@ -55,6 +55,7 @@ class ContinueRow extends StatelessWidget {
               height: _ContinueCard.height(w),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
                 padding: EdgeInsets.symmetric(horizontal: gutter),
                 itemCount: entries.length,
                 separatorBuilder: (_, __) => SizedBox(width: Layout.rowGap(w)),

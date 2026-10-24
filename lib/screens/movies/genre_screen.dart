@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
 import '../../constants/app_theme.dart';
-import '../../constants/catalog.dart';
 import '../../constants/layout.dart';
 import '../../models/media_item.dart';
 import '../../services/tmdb_service.dart';
@@ -274,46 +273,4 @@ class _CatalogState extends State<_Catalog> {
       ),
     ),
   );
-}
-
-/// Genre chips for Home: every genre, then Anime.
-class GenreChipBar extends StatelessWidget {
-  const GenreChipBar({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    void open(Widget screen) =>
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-
-    return Padding(
-      padding: EdgeInsets.only(top: Layout.sectionGap(w)),
-      child: SizedBox(
-        height: 30,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: Layout.gutter(w)),
-          children: [
-            for (final (label, movieId, tvId) in browseGenres)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ProviderChip(
-                  label: label,
-                  selected: false,
-                  enabled: true,
-                  onSelected: () =>
-                      open(GenreScreen.genre(label, movieId, tvId)),
-                ),
-              ),
-            ProviderChip(
-              label: 'Anime',
-              selected: false,
-              enabled: true,
-              onSelected: () => open(GenreScreen.anime),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

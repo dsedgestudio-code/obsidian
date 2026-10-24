@@ -313,7 +313,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         child: Stack(
           children: [
             if (_controller != null)
-              WebViewWidget(controller: _controller!)
+              // In a browser the player starts below our controls rather than
+              // under them: every source draws its own buttons in a top
+              // corner, and ours covered them (VidCore's fullscreen button sat
+              // under Reload). On the TV the film keeps the whole screen.
+              Positioned.fill(
+                top: kIsWeb ? 56 : 0,
+                child: WebViewWidget(controller: _controller!),
+              )
             else
               _placeholderNotice(),
             if (_controller != null && _loading)

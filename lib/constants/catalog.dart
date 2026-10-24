@@ -45,20 +45,17 @@ const int netflixNetwork = 213;
 
 /// PROVIDER ids — where you can WATCH it. Movies and TV. Originals + licensed.
 ///
-/// These four are TMDB's global ids and work in most regions. They are no longer
-/// placeholders.
-///
-/// The catch is regional: India in particular routes Disney content through
-/// Hotstar rather than Disney+ (337), and Prime Video appears under a different
-/// id in some markets. Rather than guess, Settings → "Detect providers for
-/// region" makes ONE call to /watch/providers/movie and shows what your region
-/// actually returns, so you can correct these from the TV instead of from code.
-const Map<String, int?> providerIds = {
+/// Each is TMDB's "any of" list (a|b): the global id plus the ids the same
+/// service has in other markets. One id alone left chips empty — checked for
+/// India on 2026-10-23: Prime Video is 119 there, not 9 (0 titles), and
+/// Disney's catalogue is JioHotstar, 2336 (Disney+ 337 had 0). Settings →
+/// "Detect providers for region" lists what a region really uses.
+const Map<String, String?> providerIds = {
   'All': null, // sentinel: "no filter", always enabled
-  'Netflix': 8,
-  'Prime': 9,
-  'Disney+': 337,
-  'Apple TV+': 350,
+  'Netflix': '8',
+  'Prime': '9|119',
+  'Disney+': '337|2336|122',
+  'Apple TV+': '350',
 };
 
 
