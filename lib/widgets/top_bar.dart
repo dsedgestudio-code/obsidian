@@ -266,6 +266,9 @@ class _NavItemState extends State<_NavItem>
             CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap()),
       },
       child: GestureDetector(
+        // The whole item answers, not just the icon and the label: the gaps
+        // between them were dead to a click or tap.
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Padding(
           padding: EdgeInsets.symmetric(
